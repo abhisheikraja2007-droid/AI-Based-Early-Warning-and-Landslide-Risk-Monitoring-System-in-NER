@@ -1,7 +1,7 @@
 FROM node:22-slim AS frontend-builder
 WORKDIR /app
 COPY package.json package-lock.json ./
-RUN npm ci
+RUN npm ci --legacy-peer-deps
 COPY index.html tsconfig.json vite.config.ts ./
 COPY src ./src
 COPY public ./public
