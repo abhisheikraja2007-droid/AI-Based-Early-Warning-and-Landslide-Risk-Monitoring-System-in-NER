@@ -73,7 +73,15 @@
 
 ## Deployment & Running
 
-### Option 1: Local Production Stack (Backend + Built Frontend)
+### Live Deployment
+- **Frontend (Vercel):** https://drishti-ner-seven.vercel.app
+- **Backend API (Render Blueprint):** Configured via `render.yaml` (`drishti-ner-api`, Docker runtime) and proxied from Vercel via `vercel.json` (`/api/*` and `/health`).
+
+### Option 1: Cloud Deployment (Vercel + Render)
+1. **Backend (Render):** Connect this repository in Render using the `render.yaml` Blueprint (builds `Dockerfile`, exposes `/health` on port `8000`).
+2. **Frontend (Vercel):** Linked to `main` via `vercel.json` (`npm install --legacy-peer-deps`, `npm run build`, output `dist`).
+
+### Option 2: Local Production Stack (Backend + Built Frontend)
 ```powershell
 # 1. Start FastAPI backend (port 8000)
 .venv\Scripts\python.exe -m uvicorn backend.main:app --host 0.0.0.0 --port 8000
