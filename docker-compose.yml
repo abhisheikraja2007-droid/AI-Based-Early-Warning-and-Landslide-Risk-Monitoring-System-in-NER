@@ -1,0 +1,14 @@
+services:
+  drishti-ner:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "8000:8000"
+    environment:
+      - WEATHER_POLL_INTERVAL_SECONDS=300
+      - WEATHER_STALE_MINUTES=90.0
+    volumes:
+      - ./data:/app/data
+      - ./uploads:/app/uploads
+    restart: unless-stopped
