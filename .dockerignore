@@ -1,0 +1,11 @@
+.env
+.env.*
+!.env.example
+.git
+.venv
+node_modules
+__pycache__
+*.pyc
+data/*.db
+tests
+docs
