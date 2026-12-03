@@ -8,7 +8,7 @@ Computes:
   - Effective Soil Saturation Ratio (S_r = theta / theta_sat) for pore water pressure tracking
 """
 
-from typing import Dict, Tuple, Optional, Union
+from typing import Any, Dict, Tuple, Optional, Union
 import numpy as np
 
 
@@ -101,3 +101,73 @@ class SMAPSoilMoistureProxy:
             "smap_saturation_ratio": round(saturation_ratio, 4),
             "smap_pore_pressure_proxy": round(pore_pressure_proxy, 4),
         }
+
+
+class SMAPMissingSafeProcessor:
+    """
+    Phase 2 missing-safe processor for real NASA/NSIDC SMAP L3/L4 soil moisture products.
+    - Preserves unavailable/nodata/steep-terrain dropouts as np.nan (never zero-fills).
+    - Distinguishes physically valid dry-soil values (>= 0.0) from nodata.
+    - Applies documented retrieval quality flags when provided.
+    - Reports BLOCKED_MISSING_SMAP when real SMAP files are absent.
+    """
+
+    NATIVE_RESOLUTION_KM = 9.0  # SPL3SMP_E 9 km EASE-Grid 2.0 (36 km for SPL3SMP)
+
+    @staticmethod
+    def process_smap_array(
+        soil_moisture: Optional[np.ndarray],
+        quality_flag: Optional[np.ndarray] = None,
+        nodata_value: float = -9999.0,
+        acquisition_timestamp_utc: Optional[str] = None,
+        reference_timestamp_utc: Optional[str] = None,
+        valid_range: Tuple[float, float] = (0.0, 0.65),
+        native_resolution_m: float = 9000.0,
+        source_product: str = "NSIDC_SMAP_SPL3SMP_E",
+    ) -> Dict[str, Any]:
+        if soil_moisture is None:
+            return {
+                "status": "BLOCKED_MISSING_SMAP",
+                "smap_available": False,
+                "smap_surface_sm": np.nan,
+                "smap_valid_fraction": 0.0,
+                "smap_data_age_minutes": np.nan,
+                "native_resolution_m": native_resolution_m,
+                "source_product": source_product,
+            }
+
+        arr = soil_moisture.astype(np.float32).copy()
+        valid = np.isfinite(arr) & (arr != np.float32(nodata_value))
+        valid &= (arr >= valid_range[0]) & (arr <= valid_range[1])
+
+        # Standard NSIDC SMAP retrieval_qual_flag: bit 0 == 0 indicates recommended quality
+        if quality_flag is not None:
+            qf = quality_flag.astype(np.int64)
+            valid &= (qf & 1) == 0
+
+        cleaned = np.where(valid, arr, np.nan).astype(np.float32)
+        valid_fraction = float(valid.mean()) if arr.size > 0 else 0.0
+
+        age_min = np.nan
+        if acquisition_timestamp_utc and reference_timestamp_utc:
+            from datetime import datetime, timezone
+
+            t_acq = datetime.fromisoformat(acquisition_timestamp_utc)
+            t_ref = datetime.fromisoformat(reference_timestamp_utc)
+            if t_acq.tzinfo is None:
+                t_acq = t_acq.replace(tzinfo=timezone.utc)
+            if t_ref.tzinfo is None:
+                t_ref = t_ref.replace(tzinfo=timezone.utc)
+            age_min = float((t_ref - t_acq).total_seconds() / 60.0)
+
+        return {
+            "status": "COMPLETED" if valid_fraction > 0.0 else "ALL_PIXELS_MASKED",
+            "smap_available": bool(valid_fraction > 0.0),
+            "soil_moisture_grid": cleaned,
+            "smap_valid_fraction": valid_fraction,
+            "smap_data_age_minutes": age_min,
+            "acquisition_timestamp_utc": acquisition_timestamp_utc,
+            "native_resolution_m": native_resolution_m,
+            "source_product": source_product,
+        }
+

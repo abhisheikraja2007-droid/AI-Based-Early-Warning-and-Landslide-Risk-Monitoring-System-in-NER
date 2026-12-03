@@ -6,7 +6,7 @@ Implements strict per-band normalization separating optical reflectance from ele
 
 import os
 import glob
-from typing import Optional, Tuple, List, Union
+from typing import Optional, Tuple, List, Union, Sequence
 import numpy as np
 import h5py
 import torch
@@ -321,3 +321,130 @@ def get_landslide_dataloaders(
         )
 
     return train_loader, val_loader, test_loader
+
+
+PHASE1_SPATIAL_CHANNELS: List[str] = [
+    "elevation_m",
+    "slope_deg",
+    "aspect_sin",
+    "aspect_cos",
+    "plan_curvature",
+    "profile_curvature",
+    "twi",
+    "spi",
+    "tri",
+    "ndvi",
+    "ndwi",
+    "bsi",
+    "sar_disturbance_mask",
+    "z_vh",
+    "dist_to_fault_m",
+    "road_cut_proximity",
+    "valid_dem_mask",
+    "optical_valid_mask",
+    "sar_valid_mask",
+]
+
+BINARY_MASK_CHANNELS = {
+    "valid_dem_mask",
+    "optical_valid_mask",
+    "sar_valid_mask",
+    "sar_disturbance_mask",
+}
+
+
+def compute_training_channel_stats(
+    train_arrays: Sequence[np.ndarray],
+    channel_names: Sequence[str] = PHASE1_SPATIAL_CHANNELS,
+    nodata_value: float = -9999.0,
+) -> dict:
+    """
+    Compute per-channel mean/std strictly on training samples without val/test leakage.
+    Binary validity/indicator masks are never standardized.
+    """
+    n_ch = len(channel_names)
+    means = np.zeros(n_ch, dtype=np.float32)
+    stds = np.ones(n_ch, dtype=np.float32)
+
+    for c_idx, cname in enumerate(channel_names):
+        if cname in BINARY_MASK_CHANNELS:
+            means[c_idx] = 0.0
+            stds[c_idx] = 1.0
+            continue
+        vals = []
+        for arr in train_arrays:
+            ch = arr[c_idx] if arr.shape[0] == n_ch else arr[..., c_idx]
+            ok = np.isfinite(ch) & (ch != nodata_value)
+            if np.any(ok):
+                vals.append(ch[ok].astype(np.float64))
+        if vals:
+            cat = np.concatenate(vals)
+            # Robust 0.5-99.5% clipping before mean/std for heavy-tailed terrain
+            lo, hi = np.percentile(cat, [0.5, 99.5])
+            cat = np.clip(cat, lo, hi)
+            means[c_idx] = float(np.mean(cat))
+            s = float(np.std(cat))
+            stds[c_idx] = s if s > 1e-6 else 1.0
+        else:
+            means[c_idx] = 0.0
+            stds[c_idx] = 1.0
+
+    return {
+        "channel_names": list(channel_names),
+        "means": means.tolist(),
+        "stds": stds.tolist(),
+        "nodata_value": float(nodata_value),
+        "schema_version": "phase1_v1.0.0",
+    }
+
+
+class Phase1SpatialRasterDataset(Dataset):
+    """
+    Multi-modal spatial patch dataset supporting missing modalities via explicit
+    binary validity masks (0 = unavailable, 1 = valid observation).
+    """
+
+    def __init__(
+        self,
+        samples: Sequence[np.ndarray],
+        masks: Optional[Sequence[np.ndarray]] = None,
+        channel_names: Sequence[str] = PHASE1_SPATIAL_CHANNELS,
+        stats: Optional[dict] = None,
+        nodata_value: float = -9999.0,
+    ):
+        super().__init__()
+        self.samples = list(samples)
+        self.masks = list(masks) if masks is not None else None
+        self.channel_names = list(channel_names)
+        self.nodata_value = nodata_value
+        if stats is None:
+            stats = compute_training_channel_stats(self.samples, self.channel_names, nodata_value)
+        self.stats = stats
+        self.means = np.array(stats["means"], dtype=np.float32)
+        self.stds = np.array(stats["stds"], dtype=np.float32)
+
+    def __len__(self) -> int:
+        return len(self.samples)
+
+    def __getitem__(self, idx: int):
+        arr = self.samples[idx].astype(np.float32).copy()
+        if arr.ndim == 3 and arr.shape[-1] == len(self.channel_names) and arr.shape[0] != len(self.channel_names):
+            arr = np.transpose(arr, (2, 0, 1))
+
+        for c_idx, cname in enumerate(self.channel_names):
+            ch = arr[c_idx]
+            if cname in BINARY_MASK_CHANNELS:
+                arr[c_idx] = np.where(np.isfinite(ch) & (ch > 0.5), 1.0, 0.0)
+            else:
+                ok = np.isfinite(ch) & (ch != self.nodata_value)
+                normed = (ch - self.means[c_idx]) / (self.stds[c_idx] + 1e-6)
+                # Unavailable pixels are set to 0.0 in standardized space while their
+                # corresponding *_valid_mask channel remains 0.0.
+                arr[c_idx] = np.where(ok, normed, 0.0)
+
+        x_tensor = torch.from_numpy(arr).float()
+        if self.masks is not None:
+            y_tensor = torch.from_numpy(self.masks[idx].astype(np.float32)).unsqueeze(0)
+            return x_tensor, y_tensor
+        return x_tensor
+

@@ -4,7 +4,7 @@ Aligns high-resolution PyTorch spatial susceptibility outputs onto the 0.25° ge
 defined by the IMD (India Meteorological Department) NetCDF precipitation dataset.
 """
 
-from typing import Tuple, Dict, Optional, Union
+from typing import Any, Sequence, Tuple, Dict, Optional, Union
 import numpy as np
 import xarray as xr
 import torch
@@ -112,3 +112,116 @@ class SpatialGridAligner:
             grid_susceptibility = smoothed / smoothed.max()
 
         return grid_susceptibility
+
+
+class CorridorSpatiotemporalAligner:
+    """
+    Phase 2 Corridor-to-Grid Spatial Aligner.
+    - Enforces known CRS on corridor segments and source grids.
+    - Uses scipy.spatial.cKDTree for nearest-neighbour lookups.
+    - Uses nodata-aware bilinear interpolation for continuous regular grids only.
+    - Uses nearest-neighbour sampling for categorical masks.
+    - Verifies corridor boundary isolation and common-grid integrity.
+    """
+
+    @staticmethod
+    def validate_common_grid(grids: Sequence[Dict[str, Any]]) -> None:
+        if len(grids) < 2:
+            return
+        ref = grids[0]
+        for idx, g in enumerate(grids[1:], start=1):
+            if g.get("crs") != ref.get("crs"):
+                raise ValueError(f"Grid {idx} CRS mismatch: {g.get('crs')} != {ref.get('crs')}")
+            if (g.get("width"), g.get("height")) != (ref.get("width"), ref.get("height")):
+                raise ValueError(f"Grid {idx} shape mismatch: {(g.get('width'), g.get('height'))} != {(ref.get('width'), ref.get('height'))}")
+            if not np.allclose(g.get("transform", []), ref.get("transform", []), atol=1e-6):
+                raise ValueError(f"Grid {idx} affine transform mismatch.")
+
+    @staticmethod
+    def sample_regular_grid(
+        grid_values: np.ndarray,
+        grid_lats: np.ndarray,
+        grid_lons: np.ndarray,
+        segments_gdf,
+        method: str = "bilinear",
+        is_categorical: bool = False,
+        nodata_value: Optional[float] = None,
+    ) -> Dict[str, Any]:
+        """
+        Sample a regular (lat, lon) grid at corridor segment centroids.
+        Rejects missing CRS, duplicate segment_id, or invalid geometries.
+        """
+        from scipy.spatial import cKDTree
+
+        if segments_gdf.crs is None:
+            raise ValueError("segments_gdf is missing CRS metadata.")
+        if not segments_gdf["segment_id"].is_unique:
+            raise ValueError("segments_gdf contains duplicate segment_id values.")
+        if segments_gdf.geometry.isnull().any() or segments_gdf.geometry.is_empty.any():
+            raise ValueError("segments_gdf contains null or empty geometries.")
+
+        if is_categorical:
+            method = "nearest"
+
+        # Compute centroids in projected/source CRS first, then transform to WGS84
+        centroids_proj = segments_gdf.geometry.centroid
+        centroids_wgs84 = centroids_proj.to_crs("EPSG:4326")
+        sample_lats = centroids_wgs84.y.to_numpy(dtype=np.float64)
+        sample_lons = centroids_wgs84.x.to_numpy(dtype=np.float64)
+
+        arr = grid_values.astype(np.float64).copy()
+        if nodata_value is not None:
+            arr[arr == nodata_value] = np.nan
+
+        lat_asc = grid_lats[1] > grid_lats[0] if len(grid_lats) > 1 else True
+        lon_asc = grid_lons[1] > grid_lons[0] if len(grid_lons) > 1 else True
+        lats = grid_lats if lat_asc else grid_lats[::-1]
+        lons = grid_lons if lon_asc else grid_lons[::-1]
+        if not lat_asc:
+            arr = arr[::-1, :]
+        if not lon_asc:
+            arr = arr[:, ::-1]
+
+        out = np.full(len(segments_gdf), np.nan, dtype=np.float32)
+
+        if method == "nearest":
+            lon_mesh, lat_mesh = np.meshgrid(lons, lats)
+            pts = np.column_stack([lat_mesh.ravel(), lon_mesh.ravel()])
+            tree = cKDTree(pts)
+            _, idxs = tree.query(np.column_stack([sample_lats, sample_lons]))
+            flat = arr.ravel()
+            out = flat[idxs].astype(np.float32)
+        elif method == "bilinear":
+            for i, (slat, slon) in enumerate(zip(sample_lats, sample_lons)):
+                if slat < lats[0] or slat > lats[-1] or slon < lons[0] or slon > lons[-1]:
+                    continue
+                r1 = int(np.searchsorted(lats, slat, side="right"))
+                c1 = int(np.searchsorted(lons, slon, side="right"))
+                r0 = max(0, min(len(lats) - 2, r1 - 1))
+                c0 = max(0, min(len(lons) - 2, c1 - 1))
+                r1 = r0 + 1
+                c1 = c0 + 1
+                q00, q01, q10, q11 = arr[r0, c0], arr[r0, c1], arr[r1, c0], arr[r1, c1]
+                if not (np.isfinite(q00) and np.isfinite(q01) and np.isfinite(q10) and np.isfinite(q11)):
+                    # Do not interpolate across nodata cells
+                    continue
+                wy = (slat - lats[r0]) / max(lats[r1] - lats[r0], 1e-12)
+                wx = (slon - lons[c0]) / max(lons[c1] - lons[c0], 1e-12)
+                val = (
+                    q00 * (1.0 - wy) * (1.0 - wx)
+                    + q01 * (1.0 - wy) * wx
+                    + q10 * wy * (1.0 - wx)
+                    + q11 * wy * wx
+                )
+                out[i] = np.float32(val)
+        else:
+            raise ValueError(f"Unsupported sampling method: {method}")
+
+        return {
+            "values": out,
+            "method": method,
+            "source_crs": segments_gdf.crs.to_string(),
+            "valid_count": int(np.isfinite(out).sum()),
+            "total_segments": int(len(out)),
+        }
+

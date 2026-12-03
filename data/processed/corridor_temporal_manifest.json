@@ -1,0 +1,60 @@
+{
+  "status": "COMPLETED_WITH_BLOCKED_NRT_SOURCES",
+  "phase2_schema_version": "phase2_v1.0.0",
+  "output_parquet": "data\\processed\\corridor_temporal_features.parquet",
+  "row_count": 1878,
+  "crs": "EPSG:32646",
+  "imd_source": {
+    "status": "LOADED_HISTORICAL_2025",
+    "path": "data/rainfall/RF25_ind2025_rfp25.nc",
+    "time_range": [
+      "2025-01-01",
+      "2025-12-31"
+    ],
+    "nrt_age_minutes": 485382.0,
+    "nrt_cascade_status": "WEATHER_STALE",
+    "sampling_method": "bilinear",
+    "valid_segments_latest_day": 1878
+  },
+  "weather_cascade": {
+    "overall_status": "WEATHER_STALE",
+    "selected_source": null,
+    "fallback_history": [
+      {
+        "source": "GPM_IMERG_EARLY",
+        "status": "MISSING_SOURCE",
+        "reason": "SOURCE_UNAVAILABLE"
+      },
+      {
+        "source": "GSMAP_NOW",
+        "status": "MISSING_SOURCE",
+        "reason": "SOURCE_UNAVAILABLE"
+      },
+      {
+        "source": "IMD_025_NETCDF",
+        "status": "DATA_STALE",
+        "data_age_minutes": 485381.99,
+        "reason": "Exceeded 1440.0 min freshness threshold"
+      }
+    ]
+  },
+  "smap_status": "BLOCKED_MISSING_SMAP",
+  "blocked_sources": [
+    "BLOCKED_MISSING_IMERG",
+    "BLOCKED_MISSING_GSMAP",
+    "BLOCKED_MISSING_SMAP"
+  ],
+  "feature_correlations": {
+    "high_correlation_pairs": [],
+    "evaluated_columns": [
+      "imd_historical_24h_mm",
+      "api_7d",
+      "api_30d"
+    ]
+  },
+  "reproducibility": {
+    "python_version": "3.11.9",
+    "config_hash": "027f4d4c7952a806",
+    "created_utc": "2026-12-03T04:42:00.324289+00:00"
+  }
+}
