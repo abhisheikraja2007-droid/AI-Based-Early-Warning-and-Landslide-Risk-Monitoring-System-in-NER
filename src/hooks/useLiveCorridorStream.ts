@@ -56,8 +56,9 @@ export function useLiveCorridorStream(pollIntervalMs: number = 60000): LiveCorri
     fetchAll();
     const timer = window.setInterval(fetchAll, pollIntervalMs);
 
+    const envWsUrl = (import.meta as unknown as { env?: Record<string, string> }).env?.VITE_WS_URL;
     const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-    const wsUrl = `${protocol}//${window.location.host}/ws/live-corridors`;
+    const wsUrl = envWsUrl || `${protocol}//${window.location.host}/ws/live-corridors`;
     let ws: WebSocket | null = null;
     let reconnectTimer: number | null = null;
 

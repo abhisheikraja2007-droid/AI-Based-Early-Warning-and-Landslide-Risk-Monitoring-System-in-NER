@@ -14,7 +14,7 @@ import {
   SafePathResponse,
 } from '../types/telemetry';
 
-const API_BASE = '/api/v1';
+const API_BASE = (import.meta as unknown as { env?: Record<string, string> }).env?.VITE_API_BASE_URL || '/api/v1';
 
 export interface BackendCorridorSegment {
   segment_id: string;
