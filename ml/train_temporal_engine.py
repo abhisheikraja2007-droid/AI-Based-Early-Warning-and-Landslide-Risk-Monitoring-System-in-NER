@@ -99,20 +99,85 @@ def run_pipeline(
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Train Landslide Temporal Engine")
+    parser = argparse.ArgumentParser(description="DRISHTI-NER Phase 3 Temporal Engine CLI")
+    parser.add_argument("--dry-run", action="store_true", help="Inspect GSI & Phase 2 inventory without training")
+    parser.add_argument("--validate-only", action="store_true", help="Validate exported Phase 3 model artifacts")
+    parser.add_argument("--force-recompute", action="store_true", help="Rebuild Phase 3 dataset and retrain")
+    parser.add_argument("--model", type=str, default="xgboost", choices=["xgboost", "lightgbm"])
+    parser.add_argument("--spatial-buffer-m", type=float, default=2000.0)
+    parser.add_argument("--validation-strategy", type=str, default="both", choices=["corridor", "chainage", "both"])
+    parser.add_argument("--random-seed", type=int, default=42)
+    parser.add_argument("--disable-prior-shift", action="store_true", default=True)
+    parser.add_argument("--legacy", action="store_true", help="Run legacy 2025 fused CSV pipeline")
     default_gsi = os.path.join(root_dir, "data", "inventory", "landslide_inventory.csv") if os.path.exists(os.path.join(root_dir, "data", "inventory", "landslide_inventory.csv")) else "landslide_inventory.csv"
     default_nc = os.path.join(root_dir, "data", "rainfall", "RF25_ind2025_rfp25.nc") if os.path.exists(os.path.join(root_dir, "data", "rainfall", "RF25_ind2025_rfp25.nc")) else "RF25_ind2025_rfp25.nc"
     parser.add_argument("--gsi_path", type=str, default=default_gsi)
     parser.add_argument("--nc_path", type=str, default=default_nc)
     parser.add_argument("--spatial_model", type=str, default="checkpoints/landslide_spatial_unet_best.pt")
     parser.add_argument("--output_dir", type=str, default="checkpoints")
-    parser.add_argument("--rebuild", action="store_true", default=True)
-
+    parser.add_argument("--rebuild", action="store_true", default=False)
     args = parser.parse_args()
-    run_pipeline(
-        gsi_path=args.gsi_path,
-        nc_path=args.nc_path,
-        spatial_model_path=args.spatial_model,
-        output_dir=args.output_dir,
-        rebuild_dataset=args.rebuild,
+
+    if args.legacy:
+        run_pipeline(
+            gsi_path=args.gsi_path,
+            nc_path=args.nc_path,
+            spatial_model_path=args.spatial_model,
+            output_dir=args.output_dir,
+            rebuild_dataset=args.rebuild,
+        )
+        sys.exit(0)
+
+    import json
+    from pathlib import Path
+    import geopandas as gpd
+    from ml.temporal_engine.lead_time_dataset import Phase3LeadTimeDatasetBuilder
+    from ml.temporal_engine.spatial_cv import (
+        chainage_blocked_splits,
+        leave_one_corridor_out_splits,
+        save_split_manifest,
     )
+    from ml.temporal_engine.xgboost_trainer import Phase3TemporalTrainer
+
+    ds_path = Path("data/processed/landslide_lead_time_dataset.parquet")
+    if args.dry_run:
+        builder = Phase3LeadTimeDatasetBuilder(gsi_csv_path=args.gsi_path, imd_nc_path=args.nc_path)
+        res = builder.build(output_path=str(ds_path), random_seed=args.random_seed)
+        print(json.dumps({"status": "DRY_RUN", "dataset_audit": res}, indent=2, default=str))
+        sys.exit(0)
+
+    if args.validate_only:
+        checks = {
+            p: Path(p).exists()
+            for p in [
+                "checkpoints/landslide_temporal_xgb.json",
+                "checkpoints/platt_calibrator.json",
+                "checkpoints/temporal_engine_feature_schema.json",
+                "checkpoints/temporal_engine_split_manifest.json",
+            ]
+        }
+        print(json.dumps({"status": "VALIDATION_ONLY", "artifacts": checks}, indent=2))
+        sys.exit(0)
+
+    builder = Phase3LeadTimeDatasetBuilder(gsi_csv_path=args.gsi_path, imd_nc_path=args.nc_path)
+    ds_res = builder.build(output_path=str(ds_path), random_seed=args.random_seed)
+    if ds_res.get("status") != "COMPLETED":
+        print(json.dumps(ds_res, indent=2))
+        sys.exit(0)
+
+    gdf = gpd.read_parquet(ds_path)
+    splits = []
+    if args.validation_strategy in ("corridor", "both"):
+        splits.extend(leave_one_corridor_out_splits(gdf, buffer_m=args.spatial_buffer_m)["splits"])
+    if args.validation_strategy in ("chainage", "both"):
+        splits.extend(chainage_blocked_splits(gdf, n_blocks=5, buffer_m=args.spatial_buffer_m)["splits"])
+
+    save_split_manifest(splits, random_seed=args.random_seed)
+    trainer = Phase3TemporalTrainer(random_seed=args.random_seed, model_type=args.model)
+    out = trainer.run_spatial_oof_and_export(
+        gdf,
+        splits,
+        output_dir=args.output_dir,
+        prior_shift_enabled=not args.disable_prior_shift,
+    )
+    print(json.dumps(out, indent=2, default=str))

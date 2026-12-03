@@ -7,6 +7,7 @@ IMD 0.25° NetCDF rainfall, NSIDC SMAP soil moisture, and PyTorch spatial suscep
 
 import os
 import re
+from pathlib import Path
 from typing import Tuple, List, Dict, Optional
 import numpy as np
 import pandas as pd
@@ -274,3 +275,289 @@ class LandslideLeadTimeDatasetBuilder:
         dataset_df = dataset_df.sample(frac=1.0, random_state=random_seed).reset_index(drop=True)
         print(f"[Dataset Builder] Fused tabular dataset ready: {len(dataset_df)} total instances ({num_positives} positive, {num_negatives} negative).")
         return dataset_df
+
+
+PHASE3_FEATURE_CONTRACT: List[str] = [
+    "rain_1h",
+    "rain_3h",
+    "rain_24h",
+    "api_7d",
+    "api_30d",
+    "smap_surface_sm",
+    "upslope_slope_p90",
+    "upslope_twi_p90",
+    "dist_to_fault_m",
+    "road_cut_proximity",
+    "z_vh_disturbance",
+]
+
+PHASE3_COLUMN_MAPPING: Dict[str, str] = {
+    "rain_1h": "rain_1h",
+    "rain_3h": "rain_3h",
+    "rain_24h": "rain_24h",
+    "api_7d": "api_7d",
+    "api_30d": "api_30d",
+    "smap_surface_sm": "smap_surface_sm",
+    "upslope_slope_p90": "upslope_slope_p90",
+    "upslope_twi_p90": "upslope_twi_p90",
+    "dist_to_fault_m": "dist_to_fault_m",
+    "road_cut_proximity": "road_cut_proximity",
+    "z_vh_disturbance": "z_vh_mean",  # Explicit Phase 1/2 -> Phase 3 schema mapping
+}
+
+
+def parse_gsi_date_strict(history_str: object) -> Tuple[Optional[pd.Timestamp], str]:
+    """
+    Strictly parse GSI history strings and return (timestamp, precision_tier).
+    Only 'day_exact' records are eligible for daily lead-time supervision.
+    Never fabricates random dates for month-only or year-only entries.
+    """
+    if not isinstance(history_str, str) or not history_str.strip() or history_str.strip().upper() == "NA":
+        return None, "missing"
+
+    s = history_str.strip()
+    s = re.sub(r"Septemebr", "September", s, flags=re.IGNORECASE)
+    s = re.sub(r"(\d+)(st|nd|rd|th)", r"\1", s, flags=re.IGNORECASE)
+
+    # Match explicit DD Month YYYY (e.g. '10 September 2025', '2024, 15 September 2025', '31 May 2025 at 21:00hrs')
+    m = re.search(r"(\d{1,2})\s+([A-Za-z]+)\s+(20\d{2})", s)
+    if m:
+        dt = pd.to_datetime(f"{m.group(1)} {m.group(2)} {m.group(3)}", errors="coerce")
+        if pd.notnull(dt):
+            return dt.normalize(), "day_exact"
+
+    # Match DD/MM/YYYY or YYYY-MM-DD
+    m_num = re.search(r"(\d{1,2}/\d{1,2}/20\d{2}|20\d{2}-\d{2}-\d{2})", s)
+    if m_num:
+        dt = pd.to_datetime(m_num.group(1), errors="coerce", dayfirst=True)
+        if pd.notnull(dt):
+            return dt.normalize(), "day_exact"
+
+    if re.search(r"[A-Za-z]+\s+20\d{2}", s):
+        return None, "month_only"
+    if re.search(r"20\d{2}", s):
+        return None, "year_only"
+    return None, "unparseable"
+
+
+class Phase3LeadTimeDatasetBuilder:
+    """
+    Scientifically defensible Phase 3 lead-time dataset builder.
+    - Uses only verified day-exact GSI events matched to corridor segments in EPSG:32646.
+    - Aligns pre-event IMD 2025 rainfall & API strictly prior to event_date (no post-event leakage).
+    - Preserves NaN for missing modalities (rain_1h, rain_3h, smap_surface_sm, terrain, SAR).
+    - Samples comparable background windows outside ±exclusion_days of any event on that segment.
+    """
+
+    SCHEMA_VERSION = "phase3_dataset_v1.0.0"
+
+    def __init__(
+        self,
+        phase2_parquet: str = "data/processed/corridor_temporal_features.parquet",
+        gsi_csv_path: str = "data/inventory/landslide_inventory.csv",
+        imd_nc_path: str = "data/rainfall/RF25_ind2025_rfp25.nc",
+    ):
+        self.phase2_parquet = phase2_parquet
+        self.gsi_csv_path = gsi_csv_path
+        self.imd_nc_path = imd_nc_path
+
+    def build(
+        self,
+        output_path: str = "data/processed/landslide_lead_time_dataset.parquet",
+        target_year: int = 2025,
+        match_radius_m: float = 3000.0,
+        exclusion_days: int = 14,
+        background_per_positive: int = 5,
+        random_seed: int = 42,
+    ) -> Dict[str, object]:
+        import geopandas as gpd
+        import xarray as xr
+        from datetime import timedelta
+        from shapely.strtree import STRtree
+        from ml.temporal_engine.grid_alignment import CorridorSpatiotemporalAligner
+        from ml.temporal_engine.temporal_features import compute_api_features
+
+        segs_gdf = gpd.read_parquet(self.phase2_parquet)
+        if segs_gdf.crs is None or not segs_gdf.crs.is_projected:
+            raise ValueError("Phase 2 parquet must have a projected metric CRS.")
+
+        inv_df = pd.read_csv(self.gsi_csv_path)
+        parsed = inv_df["history"].apply(parse_gsi_date_strict)
+        inv_df["parsed_date"] = [p[0] for p in parsed]
+        inv_df["date_precision"] = [p[1] for p in parsed]
+
+        # Filter to target_year and day_exact precision
+        exact_df = inv_df[
+            (inv_df["date_precision"] == "day_exact")
+            & (inv_df["parsed_date"].notna())
+            & (inv_df["parsed_date"].dt.year == target_year)
+            & inv_df["latitude"].notna()
+            & inv_df["longitude"].notna()
+        ].copy()
+
+        events_gdf = gpd.GeoDataFrame(
+            exact_df,
+            geometry=gpd.points_from_xy(exact_df["longitude"], exact_df["latitude"]),
+            crs="EPSG:4326",
+        ).to_crs(segs_gdf.crs)
+
+        seg_geoms = list(segs_gdf.geometry)
+        seg_tree = STRtree(seg_geoms)
+
+        matched_events: List[Dict[str, object]] = []
+        seen_keys = set()
+        for _, ev in events_gdf.iterrows():
+            nearest_idx = int(seg_tree.nearest(ev.geometry))
+            dist_m = float(ev.geometry.distance(seg_geoms[nearest_idx]))
+            if dist_m > match_radius_m:
+                continue
+            seg_row = segs_gdf.iloc[nearest_idx]
+            ev_date = ev["parsed_date"].date()
+            dedup_key = (str(seg_row["segment_id"]), ev_date.isoformat())
+            if dedup_key in seen_keys:
+                continue
+            seen_keys.add(dedup_key)
+            matched_events.append(
+                {
+                    "event_group_id": f"EVT_{ev_date.isoformat()}_{seg_row['corridor_id']}",
+                    "slide_no": str(ev.get("slide_no", "")),
+                    "segment_idx": nearest_idx,
+                    "segment_id": str(seg_row["segment_id"]),
+                    "corridor_id": str(seg_row["corridor_id"]),
+                    "chainage_start_m": float(seg_row["chainage_start_m"]),
+                    "event_date": ev_date,
+                    "match_distance_m": round(dist_m, 2),
+                }
+            )
+
+        if not matched_events:
+            return {
+                "status": "BLOCKED_INSUFFICIENT_TEMPORAL_EVENTS",
+                "verified_events": 0,
+                "output_path": output_path,
+            }
+
+        # Load IMD NetCDF (preserving missing as NaN)
+        with xr.open_dataset(self.imd_nc_path) as ds:
+            times = pd.to_datetime(ds["TIME"].values)
+            lats = ds["LATITUDE"].values.astype(np.float64)
+            lons = ds["LONGITUDE"].values.astype(np.float64)
+            raw = ds["RAINFALL"].values.astype(np.float32)
+            clean_rain = np.where((raw < 0.0) | (~np.isfinite(raw)), np.nan, raw)
+
+        date_to_ti = {t.date(): i for i, t in enumerate(times)}
+        rng = np.random.default_rng(random_seed)
+
+        def _extract_pre_event_rain(seg_idx: int, ev_date) -> Tuple[float, float, float]:
+            # Prediction timestamp is day prior (ev_date - 1 day) -> 24h lead-time horizon
+            pred_date = ev_date - timedelta(days=1)
+            ti = date_to_ti.get(pred_date)
+            seg_sub = segs_gdf.iloc[[seg_idx]]
+            if ti is None:
+                return float("nan"), float("nan"), float("nan")
+            r24 = float(CorridorSpatiotemporalAligner.sample_regular_grid(clean_rain[ti], lats, lons, seg_sub)["values"][0])
+            daily_map = {}
+            for k in range(1, 31):
+                dk = ev_date - timedelta(days=k)
+                t_k = date_to_ti.get(dk)
+                if t_k is not None:
+                    daily_map[dk] = float(
+                        CorridorSpatiotemporalAligner.sample_regular_grid(clean_rain[t_k], lats, lons, seg_sub)["values"][0]
+                    )
+            apis = compute_api_features(daily_map, ref_date_utc=ev_date)
+            return r24, apis["api_7d"], apis["api_30d"]
+
+        rows: List[Dict[str, object]] = []
+        event_dates_by_seg: Dict[str, List] = {}
+        for idx, ev in enumerate(matched_events):
+            seg_row = segs_gdf.iloc[ev["segment_idx"]]
+            r24, a7, a30 = _extract_pre_event_rain(ev["segment_idx"], ev["event_date"])
+            event_dates_by_seg.setdefault(ev["segment_id"], []).append(ev["event_date"])
+            rows.append(
+                {
+                    "sample_id": f"POS_{ev['segment_id']}_{ev['event_date'].isoformat()}",
+                    "segment_id": ev["segment_id"],
+                    "corridor_id": ev["corridor_id"],
+                    "event_group_id": ev["event_group_id"],
+                    "prediction_timestamp": (ev["event_date"] - timedelta(days=1)).isoformat(),
+                    "event_date": ev["event_date"].isoformat(),
+                    "forecast_horizon_hours": 24,
+                    "target_label": 1,
+                    "label_provenance": f"GSI_day_exact:{ev['slide_no']}",
+                    "chainage_start_m": ev["chainage_start_m"],
+                    "geometry": seg_row.geometry,
+                    "rain_1h": float("nan"),
+                    "rain_3h": float("nan"),
+                    "rain_24h": r24,
+                    "api_7d": a7,
+                    "api_30d": a30,
+                    "smap_surface_sm": float(seg_row.get("smap_surface_sm", float("nan"))),
+                    "upslope_slope_p90": float(seg_row.get("upslope_slope_p90", float("nan"))),
+                    "upslope_twi_p90": float(seg_row.get("upslope_twi_p90", float("nan"))),
+                    "dist_to_fault_m": float(seg_row.get("dist_to_fault_m", float("nan"))),
+                    "road_cut_proximity": float(seg_row.get("road_cut_proximity", float("nan"))),
+                    "z_vh_disturbance": float(seg_row.get("z_vh_mean", float("nan"))),
+                    "schema_version": self.SCHEMA_VERSION,
+                }
+            )
+
+        # Comparable background negative windows across corridor segments
+        n_neg_target = len(matched_events) * background_per_positive
+        all_dates = [t.date() for t in times[31:]]  # ensure 30-day history exists
+        neg_added = 0
+        attempts = 0
+        while neg_added < n_neg_target and attempts < n_neg_target * 20:
+            attempts += 1
+            seg_i = int(rng.integers(0, len(segs_gdf)))
+            seg_row = segs_gdf.iloc[seg_i]
+            sid = str(seg_row["segment_id"])
+            ev_date = all_dates[int(rng.integers(0, len(all_dates)))]
+            # Exclude ±exclusion_days around any known event on this segment
+            if any(abs((ev_date - d).days) <= exclusion_days for d in event_dates_by_seg.get(sid, [])):
+                continue
+            r24, a7, a30 = _extract_pre_event_rain(seg_i, ev_date)
+            neg_added += 1
+            rows.append(
+                {
+                    "sample_id": f"BG_{sid}_{ev_date.isoformat()}",
+                    "segment_id": sid,
+                    "corridor_id": str(seg_row["corridor_id"]),
+                    "event_group_id": f"BG_{sid}_{ev_date.isoformat()}",
+                    "prediction_timestamp": (ev_date - timedelta(days=1)).isoformat(),
+                    "event_date": ev_date.isoformat(),
+                    "forecast_horizon_hours": 24,
+                    "target_label": 0,
+                    "label_provenance": "background_window_outside_exclusion",
+                    "chainage_start_m": float(seg_row["chainage_start_m"]),
+                    "geometry": seg_row.geometry,
+                    "rain_1h": float("nan"),
+                    "rain_3h": float("nan"),
+                    "rain_24h": r24,
+                    "api_7d": a7,
+                    "api_30d": a30,
+                    "smap_surface_sm": float(seg_row.get("smap_surface_sm", float("nan"))),
+                    "upslope_slope_p90": float(seg_row.get("upslope_slope_p90", float("nan"))),
+                    "upslope_twi_p90": float(seg_row.get("upslope_twi_p90", float("nan"))),
+                    "dist_to_fault_m": float(seg_row.get("dist_to_fault_m", float("nan"))),
+                    "road_cut_proximity": float(seg_row.get("road_cut_proximity", float("nan"))),
+                    "z_vh_disturbance": float(seg_row.get("z_vh_mean", float("nan"))),
+                    "schema_version": self.SCHEMA_VERSION,
+                }
+            )
+
+        out_gdf = gpd.GeoDataFrame(rows, crs=segs_gdf.crs)
+        out_p = Path(output_path)
+        out_p.parent.mkdir(parents=True, exist_ok=True)
+        out_gdf.to_parquet(out_p, index=False)
+
+        return {
+            "status": "COMPLETED",
+            "output_path": str(out_p),
+            "verified_events": len(matched_events),
+            "positive_samples": int((out_gdf["target_label"] == 1).sum()),
+            "negative_background_samples": int((out_gdf["target_label"] == 0).sum()),
+            "sample_prevalence": round(float((out_gdf["target_label"] == 1).mean()), 4),
+            "crs": out_gdf.crs.to_string(),
+            "schema_version": self.SCHEMA_VERSION,
+        }
+

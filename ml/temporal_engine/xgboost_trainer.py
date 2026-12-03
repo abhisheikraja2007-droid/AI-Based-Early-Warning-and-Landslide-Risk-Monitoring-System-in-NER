@@ -7,6 +7,7 @@ Binds shap.TreeExplainer to extract primary driving factors and provide transpar
 
 import os
 import json
+from pathlib import Path
 from typing import Dict, List, Tuple, Optional, Any
 import numpy as np
 import pandas as pd
@@ -304,3 +305,340 @@ class LandslideTemporalXGBoostTrainer:
                 })
 
         return explanation
+
+
+HYDROLOGICAL_MONOTONIC_MAP: Dict[str, int] = {
+    "rain_1h": 1,
+    "rain_3h": 1,
+    "rain_24h": 1,
+    "api_7d": 1,
+    "api_30d": 1,
+    "smap_surface_sm": 0,
+    "upslope_slope_p90": 0,
+    "upslope_twi_p90": 0,
+    "dist_to_fault_m": 0,
+    "road_cut_proximity": 0,
+    "z_vh_disturbance": 0,
+}
+
+PHASE3_FEATURE_UNITS: Dict[str, str] = {
+    "rain_1h": "mm",
+    "rain_3h": "mm",
+    "rain_24h": "mm",
+    "api_7d": "mm",
+    "api_30d": "mm",
+    "smap_surface_sm": "m3/m3",
+    "upslope_slope_p90": "deg",
+    "upslope_twi_p90": "log(m)",
+    "dist_to_fault_m": "m",
+    "road_cut_proximity": "1/(m+10)",
+    "z_vh_disturbance": "z-score",
+}
+
+
+def build_monotonic_constraints(feature_names: List[str]) -> Tuple[int, ...]:
+    """Generate selective monotonic constraint tuple aligned to feature_names."""
+    return tuple(int(HYDROLOGICAL_MONOTONIC_MAP.get(f, 0)) for f in feature_names)
+
+
+class Phase3TemporalTrainer:
+    """
+    Phase 3 Selective Monotonic XGBoost Trainer + OOF Calibration + SHAP Verification.
+    - Preserves native NaN routing.
+    - Unweighted training by default (no silent scale_pos_weight).
+    - Selective +1 monotonic constraints only on hydrological rainfall/API features.
+    """
+
+    SCHEMA_VERSION = "phase3_model_v1.0.0"
+
+    def __init__(
+        self,
+        feature_names: Optional[List[str]] = None,
+        n_estimators: int = 120,
+        max_depth: int = 3,
+        learning_rate: float = 0.05,
+        random_seed: int = 42,
+        model_type: str = "xgboost",
+    ):
+        from ml.temporal_engine.lead_time_dataset import PHASE3_FEATURE_CONTRACT
+
+        self.feature_names = list(feature_names or PHASE3_FEATURE_CONTRACT)
+        self.monotonic_constraints = build_monotonic_constraints(self.feature_names)
+        self.n_estimators = n_estimators
+        self.max_depth = max_depth
+        self.learning_rate = learning_rate
+        self.random_seed = random_seed
+        self.model_type = model_type
+        self.model = None
+
+    def _make_estimator(self):
+        import xgboost as xgb
+
+        return xgb.XGBClassifier(
+            n_estimators=self.n_estimators,
+            max_depth=self.max_depth,
+            learning_rate=self.learning_rate,
+            subsample=0.85,
+            colsample_bytree=0.85,
+            monotone_constraints=self.monotonic_constraints,
+            missing=np.nan,
+            eval_metric="logloss",
+            random_state=self.random_seed,
+            n_jobs=1,
+        )
+
+    def fit_single(self, X_train: np.ndarray, y_train: np.ndarray):
+        est = self._make_estimator()
+        est.fit(X_train, y_train, verbose=False)
+        self.model = est
+        return est
+
+    @staticmethod
+    def predict_raw_margins(est, X: np.ndarray) -> np.ndarray:
+        return np.asarray(est.predict(X, output_margin=True), dtype=np.float64)
+
+    def verify_monotonicity(
+        self,
+        est,
+        background_X: np.ndarray,
+        sweep_steps: int = 15,
+        tol: float = 1e-6,
+    ) -> Dict[str, Any]:
+        """Verify non-decreasing predictions for all +1 constrained hydrological features."""
+        report: Dict[str, Any] = {}
+        base = np.nanmedian(background_X, axis=0)
+        base = np.where(np.isfinite(base), base, 0.0)
+
+        for idx, fname in enumerate(self.feature_names):
+            if self.monotonic_constraints[idx] != 1:
+                continue
+            grid = np.linspace(0.0, 200.0, sweep_steps, dtype=np.float32)
+            X_sweep = np.tile(base, (sweep_steps, 1)).astype(np.float32)
+            X_sweep[:, idx] = grid
+            margins = self.predict_raw_margins(est, X_sweep)
+            diffs = np.diff(margins)
+            is_mono = bool(np.all(diffs >= -tol))
+            report[fname] = {
+                "monotonic_constraint": 1,
+                "verified_non_decreasing": is_mono,
+                "min_step_delta": float(diffs.min()) if diffs.size else 0.0,
+                "margin_range": [float(margins.min()), float(margins.max())],
+            }
+        return report
+
+    def compute_shap_with_additivity(self, est, X: np.ndarray, tol: float = 1e-3) -> Dict[str, Any]:
+        import shap
+        import xgboost as xgb
+
+        try:
+            explainer = shap.TreeExplainer(est)
+            shap_values = np.asarray(explainer.shap_values(X), dtype=np.float64)
+            base_val = float(np.atleast_1d(explainer.expected_value)[0])
+        except ValueError:
+            # XGBoost >=3.1 stores base_score as '[...]' which shap 0.49 fails to parse;
+            # fall back to XGBoost's native exact TreeSHAP (`pred_contribs=True`).
+            contribs = est.get_booster().predict(xgb.DMatrix(X, missing=np.nan), pred_contribs=True)
+            shap_values = np.asarray(contribs[:, :-1], dtype=np.float64)
+            base_val = float(contribs[0, -1]) if len(contribs) else 0.0
+
+        margins = self.predict_raw_margins(est, X)
+        reconstructed = base_val + np.sum(shap_values, axis=1)
+        max_err = float(np.max(np.abs(reconstructed - margins))) if len(margins) else 0.0
+
+        mean_abs = np.mean(np.abs(shap_values), axis=0) if len(shap_values) else np.zeros(len(self.feature_names))
+        global_importance = {
+            fname: round(float(val), 6)
+            for fname, val in sorted(zip(self.feature_names, mean_abs), key=lambda x: x[1], reverse=True)
+        }
+        return {
+            "explained_output_space": "raw_margin",
+            "expected_value": base_val,
+            "max_additivity_error": max_err,
+            "additivity_verified": bool(max_err <= tol),
+            "global_mean_abs_shap": global_importance,
+            "shap_values": shap_values,
+        }
+
+    def run_spatial_oof_and_export(
+        self,
+        df,
+        splits,
+        output_dir: str | Path = "checkpoints",
+        prior_shift_enabled: bool = False,
+        target_prior: Optional[float] = None,
+        op_threshold: float = 0.5,
+    ) -> Dict[str, Any]:
+        from sklearn.metrics import confusion_matrix, f1_score, precision_score, recall_score
+        from ml.temporal_engine.calibration import (
+            PlattCalibrator,
+            apply_sld_prior_shift,
+            compute_calibration_diagnostics,
+        )
+
+        out_dir = Path(output_dir)
+        out_dir.mkdir(parents=True, exist_ok=True)
+        valid_splits = [s for s in splits if s.status == "VALID"]
+        if not valid_splits:
+            return {
+                "status": "BLOCKED_INSUFFICIENT_SPATIAL_SUPPORT",
+                "reason": "No valid spatial CV splits with sufficient positive/negative examples.",
+                "splits": [s.split_id for s in splits],
+            }
+
+        id_to_idx = {str(sid): i for i, sid in enumerate(df["sample_id"].astype(str))}
+        oof_rows = []
+        fold_metrics = []
+
+        for sp in valid_splits:
+            tr_idx = [id_to_idx[s] for s in sp.train_sample_ids]
+            va_idx = [id_to_idx[s] for s in sp.val_sample_ids]
+            X_tr = df.iloc[tr_idx][self.feature_names].to_numpy(dtype=np.float32)
+            y_tr = df.iloc[tr_idx]["target_label"].to_numpy(dtype=np.int32)
+            X_va = df.iloc[va_idx][self.feature_names].to_numpy(dtype=np.float32)
+            y_va = df.iloc[va_idx]["target_label"].to_numpy(dtype=np.int32)
+
+            est = self.fit_single(X_tr, y_tr)
+            margins = self.predict_raw_margins(est, X_va)
+            raw_probs = 1.0 / (1.0 + np.exp(-np.clip(margins, -40.0, 40.0)))
+
+            f_diag = compute_calibration_diagnostics(y_va, raw_probs)
+            fold_metrics.append({"split_id": sp.split_id, "val_corridor": sp.val_corridor, **f_diag})
+
+            tr_prev = float(y_tr.mean())
+            va_prev = float(y_va.mean())
+            for local_i, row_i in enumerate(va_idx):
+                oof_rows.append(
+                    {
+                        "sample_id": str(df.iloc[row_i]["sample_id"]),
+                        "fold_id": sp.split_id,
+                        "corridor_id": str(df.iloc[row_i]["corridor_id"]),
+                        "true_label": int(y_va[local_i]),
+                        "raw_margin": float(margins[local_i]),
+                        "raw_prob": float(raw_probs[local_i]),
+                        "train_prevalence": tr_prev,
+                        "val_prevalence": va_prev,
+                    }
+                )
+
+        oof_df = pd.DataFrame(oof_rows)
+        oof_y = oof_df["true_label"].to_numpy(dtype=np.int32)
+        oof_m = oof_df["raw_margin"].to_numpy(dtype=np.float64)
+
+        calibrator = PlattCalibrator(
+            model_version=self.SCHEMA_VERSION,
+            feature_schema_version="phase3_dataset_v1.0.0",
+        )
+        calibrator.fit(oof_m, oof_y)
+        cal_probs = calibrator.predict_proba(oof_m)
+
+        sld_res = apply_sld_prior_shift(
+            cal_probs,
+            source_prior=calibrator.oof_positive_prevalence,
+            target_prior=target_prior,
+            prior_shift_enabled=prior_shift_enabled,
+        )
+        final_probs = sld_res["adjusted_probs"]
+        pooled_diag = compute_calibration_diagnostics(oof_y, cal_probs)
+
+        y_pred = (final_probs >= op_threshold).astype(int)
+        pooled_diag["precision"] = round(float(precision_score(oof_y, y_pred, zero_division=0)), 4)
+        pooled_diag["recall"] = round(float(recall_score(oof_y, y_pred, zero_division=0)), 4)
+        pooled_diag["f1"] = round(float(f1_score(oof_y, y_pred, zero_division=0)), 4)
+        pooled_diag["confusion_matrix"] = confusion_matrix(oof_y, y_pred, labels=[0, 1]).tolist()
+
+        # Fit final exportable model on all available training rows
+        X_all = df[self.feature_names].to_numpy(dtype=np.float32)
+        y_all = df["target_label"].to_numpy(dtype=np.int32)
+        final_est = self.fit_single(X_all, y_all)
+
+        mono_check = self.verify_monotonicity(final_est, X_all)
+        shap_res = self.compute_shap_with_additivity(final_est, X_all[: min(200, len(X_all))])
+
+        # Export artifacts
+        model_path = out_dir / "landslide_temporal_xgb.json"
+        final_est.save_model(str(model_path))
+
+        # Verify model reload equivalence
+        import xgboost as xgb
+
+        reloaded = xgb.XGBClassifier()
+        reloaded.load_model(str(model_path))
+        reload_diff = float(
+            np.max(np.abs(self.predict_raw_margins(reloaded, X_all) - self.predict_raw_margins(final_est, X_all)))
+        )
+
+        cal_path = calibrator.save(
+            out_dir / "platt_calibrator.json",
+            prior_shift_cfg={"prior_shift_enabled": prior_shift_enabled, "target_prior": target_prior},
+        )
+        schema_path = out_dir / "temporal_engine_feature_schema.json"
+        schema_path.write_text(
+            json.dumps(
+                {
+                    "schema_version": self.SCHEMA_VERSION,
+                    "feature_names": self.feature_names,
+                    "units": {f: PHASE3_FEATURE_UNITS.get(f, "unknown") for f in self.feature_names},
+                    "monotonic_constraints": dict(zip(self.feature_names, self.monotonic_constraints)),
+                    "missing_value_semantics": "native_nan_preserved",
+                },
+                indent=2,
+            ),
+            encoding="utf-8",
+        )
+        metrics_path = out_dir / "temporal_engine_metrics.json"
+        metrics_payload = {
+            "status": "COMPLETED",
+            "model_type": "xgboost",
+            "xgboost_version": xgb.__version__,
+            "pooled_oof_diagnostics": pooled_diag,
+            "per_fold_diagnostics": fold_metrics,
+            "platt_parameters": {"coef_a": calibrator.coef_a, "intercept_b": calibrator.intercept_b},
+            "sld_prior_shift": {
+                "enabled": prior_shift_enabled,
+                "source_prior": sld_res["source_prior"],
+                "target_prior": sld_res["target_prior"],
+                "iterations": sld_res["iterations"],
+            },
+            "monotonicity_verification": mono_check,
+            "model_reload_max_diff": reload_diff,
+        }
+        metrics_path.write_text(json.dumps(metrics_payload, indent=2), encoding="utf-8")
+
+        shap_path = out_dir / "temporal_engine_shap_summary.json"
+        shap_path.write_text(
+            json.dumps(
+                {
+                    "explained_output_space": shap_res["explained_output_space"],
+                    "expected_value": shap_res["expected_value"],
+                    "max_additivity_error": shap_res["max_additivity_error"],
+                    "additivity_verified": shap_res["additivity_verified"],
+                    "global_mean_abs_shap": shap_res["global_mean_abs_shap"],
+                },
+                indent=2,
+            ),
+            encoding="utf-8",
+        )
+
+        manifest_path = out_dir / "temporal_engine_training_manifest.json"
+        manifest_path.write_text(
+            json.dumps(
+                {
+                    "schema_version": self.SCHEMA_VERSION,
+                    "random_seed": self.random_seed,
+                    "sample_count": len(df),
+                    "positive_prevalence": round(float(y_all.mean()), 4),
+                    "unweighted_training": True,
+                    "artifacts": {
+                        "model": str(model_path),
+                        "calibrator": str(cal_path),
+                        "feature_schema": str(schema_path),
+                        "metrics": str(metrics_path),
+                        "shap_summary": str(shap_path),
+                    },
+                },
+                indent=2,
+            ),
+            encoding="utf-8",
+        )
+        return metrics_payload | {"artifacts": {"model": str(model_path), "calibrator": str(cal_path)}}
+

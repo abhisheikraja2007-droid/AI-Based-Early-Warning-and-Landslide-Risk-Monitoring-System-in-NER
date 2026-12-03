@@ -1,63 +1,233 @@
 {
-  "metrics": {
-    "roc_auc": 0.9926,
-    "pr_auc": 0.9771,
-    "precision": 0.9167,
-    "recall": 0.9457,
-    "f1": 0.931,
+  "status": "COMPLETED",
+  "model_type": "xgboost",
+  "xgboost_version": "3.2.0",
+  "pooled_oof_diagnostics": {
+    "sample_count": 25,
+    "positive_count": 5,
+    "negative_count": 20,
+    "observed_prevalence": 0.2,
+    "mean_predicted_prob": 0.2079,
+    "brier_score": 0.15621,
+    "ece": 0.06508,
+    "ece_binning": "uniform_10_bins",
+    "pr_auc": 0.31544,
+    "roc_auc": 0.605,
+    "bins": [
+      {
+        "bin_low": 0.1,
+        "bin_high": 0.2,
+        "count": 16,
+        "mean_predicted": 0.182,
+        "observed_frequency": 0.125
+      },
+      {
+        "bin_low": 0.2,
+        "bin_high": 0.3,
+        "count": 7,
+        "mean_predicted": 0.2283,
+        "observed_frequency": 0.2857
+      },
+      {
+        "bin_low": 0.3,
+        "bin_high": 0.4,
+        "count": 2,
+        "mean_predicted": 0.3435,
+        "observed_frequency": 0.5
+      }
+    ],
+    "precision": 0.0,
+    "recall": 0.0,
+    "f1": 0.0,
     "confusion_matrix": [
       [
-        644,
-        19
+        20,
+        0
       ],
       [
-        12,
-        209
+        5,
+        0
       ]
-    ],
-    "test_instances": 884
+    ]
   },
-  "feature_importance_gain": {
-    "rainfall_api_7d": 0.30233144760131836,
-    "spatial_susceptibility": 0.23629586398601532,
-    "smap_surface_sm": 0.1459929496049881,
-    "smap_soil_water_index": 0.05339140444993973,
-    "smap_rootzone_sm": 0.05329203978180885,
-    "smap_saturation_ratio": 0.052266668528318405,
-    "rainfall_24h_mm": 0.045167773962020874,
-    "rainfall_3d_sum_mm": 0.039992205798625946,
-    "rainfall_7d_antecedent_mm": 0.024229833856225014,
-    "rainfall_intensity_ratio": 0.01904320903122425,
-    "rainfall_acceleration_mm": 0.014890827238559723,
-    "smap_pore_pressure_proxy": 0.013105719350278378
+  "per_fold_diagnostics": [
+    {
+      "split_id": "LOCO_NH37-IMPHAL-JIRIBAM",
+      "val_corridor": "NH37-IMPHAL-JIRIBAM",
+      "sample_count": 10,
+      "positive_count": 1,
+      "negative_count": 9,
+      "observed_prevalence": 0.1,
+      "mean_predicted_prob": 0.0989,
+      "brier_score": 0.09013,
+      "ece": 0.02202,
+      "ece_binning": "uniform_10_bins",
+      "pr_auc": 0.1,
+      "roc_auc": 0.44444,
+      "bins": [
+        {
+          "bin_low": 0.0,
+          "bin_high": 0.1,
+          "count": 9,
+          "mean_predicted": 0.0983,
+          "observed_frequency": 0.1111
+        },
+        {
+          "bin_low": 0.1,
+          "bin_high": 0.2,
+          "count": 1,
+          "mean_predicted": 0.1045,
+          "observed_frequency": 0.0
+        }
+      ]
+    },
+    {
+      "split_id": "CHAINAGE_BLOCK_0",
+      "val_corridor": null,
+      "sample_count": 5,
+      "positive_count": 2,
+      "negative_count": 3,
+      "observed_prevalence": 0.4,
+      "mean_predicted_prob": 0.1212,
+      "brier_score": 0.31775,
+      "ece": 0.27884,
+      "ece_binning": "uniform_10_bins",
+      "pr_auc": 0.4,
+      "roc_auc": 0.5,
+      "bins": [
+        {
+          "bin_low": 0.1,
+          "bin_high": 0.2,
+          "count": 5,
+          "mean_predicted": 0.1212,
+          "observed_frequency": 0.4
+        }
+      ]
+    },
+    {
+      "split_id": "CHAINAGE_BLOCK_1",
+      "val_corridor": null,
+      "sample_count": 5,
+      "positive_count": 1,
+      "negative_count": 4,
+      "observed_prevalence": 0.2,
+      "mean_predicted_prob": 0.2607,
+      "brier_score": 0.12621,
+      "ece": 0.14365,
+      "ece_binning": "uniform_10_bins",
+      "pr_auc": 0.5,
+      "roc_auc": 0.875,
+      "bins": [
+        {
+          "bin_low": 0.0,
+          "bin_high": 0.1,
+          "count": 1,
+          "mean_predicted": 0.0555,
+          "observed_frequency": 0.0
+        },
+        {
+          "bin_low": 0.1,
+          "bin_high": 0.2,
+          "count": 1,
+          "mean_predicted": 0.1901,
+          "observed_frequency": 0.0
+        },
+        {
+          "bin_low": 0.2,
+          "bin_high": 0.3,
+          "count": 1,
+          "mean_predicted": 0.2652,
+          "observed_frequency": 0.0
+        },
+        {
+          "bin_low": 0.3,
+          "bin_high": 0.4,
+          "count": 2,
+          "mean_predicted": 0.3963,
+          "observed_frequency": 0.5
+        }
+      ]
+    },
+    {
+      "split_id": "CHAINAGE_BLOCK_3",
+      "val_corridor": null,
+      "sample_count": 5,
+      "positive_count": 1,
+      "negative_count": 4,
+      "observed_prevalence": 0.2,
+      "mean_predicted_prob": 0.0581,
+      "brier_score": 0.18142,
+      "ece": 0.14191,
+      "ece_binning": "uniform_10_bins",
+      "pr_auc": 0.2,
+      "roc_auc": 0.25,
+      "bins": [
+        {
+          "bin_low": 0.0,
+          "bin_high": 0.1,
+          "count": 5,
+          "mean_predicted": 0.0581,
+          "observed_frequency": 0.2
+        }
+      ]
+    }
+  ],
+  "platt_parameters": {
+    "coef_a": -0.42819042286740167,
+    "intercept_b": 0.46726107693844526
   },
-  "shap_global_importance": {
-    "spatial_susceptibility": 3.998415470123291,
-    "smap_surface_sm": 0.6036920547485352,
-    "rainfall_7d_antecedent_mm": 0.3536464273929596,
-    "rainfall_api_7d": 0.31583869457244873,
-    "rainfall_24h_mm": 0.30163806676864624,
-    "rainfall_3d_sum_mm": 0.25595372915267944,
-    "smap_rootzone_sm": 0.20661744475364685,
-    "smap_soil_water_index": 0.15550526976585388,
-    "rainfall_intensity_ratio": 0.09173334389925003,
-    "rainfall_acceleration_mm": 0.05226488783955574,
-    "smap_pore_pressure_proxy": 0.013158141635358334,
-    "smap_saturation_ratio": 0.011945975944399834
+  "sld_prior_shift": {
+    "enabled": false,
+    "source_prior": 0.2,
+    "target_prior": 0.2,
+    "iterations": 0
   },
-  "lead_time_window": "6-to-24 hours prior to event",
-  "features": [
-    "spatial_susceptibility",
-    "rainfall_24h_mm",
-    "rainfall_3d_sum_mm",
-    "rainfall_7d_antecedent_mm",
-    "rainfall_api_7d",
-    "rainfall_intensity_ratio",
-    "rainfall_acceleration_mm",
-    "smap_surface_sm",
-    "smap_rootzone_sm",
-    "smap_soil_water_index",
-    "smap_saturation_ratio",
-    "smap_pore_pressure_proxy"
-  ]
+  "monotonicity_verification": {
+    "rain_1h": {
+      "monotonic_constraint": 1,
+      "verified_non_decreasing": true,
+      "min_step_delta": 0.0,
+      "margin_range": [
+        -2.8736345767974854,
+        -2.8736345767974854
+      ]
+    },
+    "rain_3h": {
+      "monotonic_constraint": 1,
+      "verified_non_decreasing": true,
+      "min_step_delta": 0.0,
+      "margin_range": [
+        -2.8736345767974854,
+        -2.8736345767974854
+      ]
+    },
+    "rain_24h": {
+      "monotonic_constraint": 1,
+      "verified_non_decreasing": true,
+      "min_step_delta": 0.0,
+      "margin_range": [
+        -3.2942326068878174,
+        -1.2186479568481445
+      ]
+    },
+    "api_7d": {
+      "monotonic_constraint": 1,
+      "verified_non_decreasing": true,
+      "min_step_delta": 0.0,
+      "margin_range": [
+        -2.8736345767974854,
+        -2.019216775894165
+      ]
+    },
+    "api_30d": {
+      "monotonic_constraint": 1,
+      "verified_non_decreasing": true,
+      "min_step_delta": 0.0,
+      "margin_range": [
+        -2.8736345767974854,
+        -2.0909783840179443
+      ]
+    }
+  },
+  "model_reload_max_diff": 0.0
 }
