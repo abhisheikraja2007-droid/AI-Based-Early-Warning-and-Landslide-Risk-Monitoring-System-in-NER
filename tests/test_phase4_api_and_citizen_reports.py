@@ -3,9 +3,15 @@ from datetime import datetime, timezone
 import httpx
 
 from backend.main import app, startup_event
+from backend.routers import citizen_reports as cr_router
 
 
-def test_phase4_api_inference_citizen_dedup_and_verify():
+def test_phase4_api_inference_citizen_dedup_and_verify(tmp_path, monkeypatch):
+    monkeypatch.setattr(
+        cr_router,
+        "report_lifecycle_store",
+        cr_router.CitizenReportLifecycleStore(tmp_path / "cr_test.db"),
+    )
     async def _run():
         await startup_event()
         transport = httpx.ASGITransport(app=app)

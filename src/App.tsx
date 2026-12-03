@@ -15,6 +15,8 @@ import { CitizenViewModule } from './components/CitizenViewModule';
 import { FieldReportDialog } from './components/FieldReportDialog';
 import { SMSBroadcastModal } from './components/SMSBroadcastModal';
 import { SegmentDetailModal } from './components/SegmentDetailModal';
+import { AmberVerificationPanel } from './components/AmberVerificationPanel';
+import { HistoricalReplayModule } from './components/HistoricalReplayModule';
 import { CorridorSegment } from './types/telemetry';
 import { soundFx } from './utils/audioAlert';
 
@@ -142,6 +144,10 @@ export default function App() {
               )}
 
               {activeModule === 'evacuation-routes' && <SafeCorridorsModule />}
+
+              {activeModule === 'amber-verification' && <AmberVerificationPanel />}
+
+              {activeModule === 'historical-replay' && <HistoricalReplayModule />}
             </>
           )}
         </main>

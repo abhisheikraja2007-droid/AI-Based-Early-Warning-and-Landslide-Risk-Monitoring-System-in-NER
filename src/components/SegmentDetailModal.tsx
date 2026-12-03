@@ -1,14 +1,17 @@
 import React from 'react';
-import { CorridorSegment } from '../types/telemetry';
+import { CorridorSegment, ShapDriver } from '../types/telemetry';
+import { ShapDriverCards } from './ShapDriverCards';
 
 interface SegmentDetailModalProps {
   segment: CorridorSegment | null;
+  shapDrivers?: ShapDriver[];
   onClose: () => void;
   onNavigateDetour: () => void;
 }
 
 export const SegmentDetailModal: React.FC<SegmentDetailModalProps> = ({
   segment,
+  shapDrivers = [],
   onClose,
   onNavigateDetour,
 }) => {
@@ -113,6 +116,9 @@ export const SegmentDetailModal: React.FC<SegmentDetailModalProps> = ({
             {segment.coords.lat}°N, {segment.coords.lng}°E
           </span>
         </div>
+
+        {/* SHAP Top-3 Drivers */}
+        <ShapDriverCards drivers={shapDrivers} />
 
         {/* Action Buttons */}
         <div className="flex items-center justify-end gap-3 mt-1">

@@ -4,6 +4,12 @@
  * Eliminates all mock data with real-time PyTorch & XGBoost model inference.
  */
 
+import {
+  BacktestReport,
+  HistoricalReplayMeta,
+  HistoricalReplayResponse,
+} from '../types/telemetry';
+
 const API_BASE = '/api/v1';
 
 export interface BackendCorridorSegment {
@@ -239,6 +245,61 @@ class ApiService {
     const res = await fetch('/health');
     if (!res.ok) throw new Error(`Health check failed: ${res.statusText}`);
     return res.json();
+  }
+
+  async getHistoricalReplays(signal?: AbortSignal): Promise<{ status: string; replays: HistoricalReplayMeta[] }> {
+    const res = await fetch(`${API_BASE}/replay/historical`, { signal });
+    if (!res.ok) throw new Error(`Failed to fetch historical replays: ${res.statusText}`);
+    return res.json();
+  }
+
+  async getHistoricalReplay(
+    replayId: string,
+    offset: number = 0,
+    limit: number = 50,
+    signal?: AbortSignal
+  ): Promise<HistoricalReplayResponse> {
+    const res = await fetch(
+      `${API_BASE}/replay/historical/${encodeURIComponent(replayId)}?offset=${offset}&limit=${limit}`,
+      { signal }
+    );
+    if (!res.ok) throw new Error(`Failed to fetch replay ${replayId}: ${res.statusText}`);
+    return res.json();
+  }
+
+  async getBacktestReport(signal?: AbortSignal): Promise<BacktestReport> {
+    const res = await fetch(`${API_BASE}/replay/backtest-report`, { signal });
+    if (!res.ok) throw new Error(`Failed to fetch backtest report: ${res.statusText}`);
+    return res.json();
+  }
+
+  async verifyCitizenReport(
+    reportId: string,
+    action: 'verify' | 'dismiss',
+    engineerToken: string,
+    segmentId?: string | null,
+    notes?: string
+  ): Promise<Record<string, unknown>> {
+    const res = await fetch(`${API_BASE}/citizen-reports/${encodeURIComponent(reportId)}/verify`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Engineer-Token': engineerToken,
+      },
+      body: JSON.stringify({ action, segment_id: segmentId || undefined, notes }),
+    });
+    if (!res.ok) {
+      const detail = await res.text();
+      throw new Error(`Verification failed (${res.status}): ${detail}`);
+    }
+    return res.json();
+  }
+
+  async getNearbyCitizenReports(lat: number = 25.0, lon: number = 93.8, radiusKm: number = 100): Promise<Record<string, unknown>[]> {
+    const res = await fetch(`${API_BASE}/citizen-reports/nearby?lat=${lat}&lon=${lon}&radius_km=${radiusKm}&limit=50`);
+    if (!res.ok) throw new Error(`Failed to fetch citizen reports: ${res.statusText}`);
+    const data = await res.json();
+    return data.reports || [];
   }
 }
 

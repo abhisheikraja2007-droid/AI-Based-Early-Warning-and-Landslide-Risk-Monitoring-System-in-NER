@@ -6,7 +6,9 @@ export type ModuleType =
   | 'sensor-matrix'
   | 'predictive-ai-models'
   | 'incident-dispatch'
-  | 'evacuation-routes';
+  | 'evacuation-routes'
+  | 'amber-verification'
+  | 'historical-replay';
 
 interface SidebarProps {
   activeModule: ModuleType;
@@ -53,6 +55,18 @@ export const Sidebar: React.FC<SidebarProps> = ({
       label: 'Safe Corridors',
       icon: 'alt_route',
       desc: 'ISRO Bhuvan Bypass',
+    },
+    {
+      id: 'amber-verification' as ModuleType,
+      label: 'AMBER Queue',
+      icon: 'verified_user',
+      desc: 'HIL Engineer Review',
+    },
+    {
+      id: 'historical-replay' as ModuleType,
+      label: '2025 Backtest',
+      icon: 'history',
+      desc: 'Monsoon Replay Mode',
     },
   ];
 

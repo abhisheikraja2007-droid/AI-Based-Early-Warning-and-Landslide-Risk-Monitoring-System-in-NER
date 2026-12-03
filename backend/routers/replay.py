@@ -5,13 +5,83 @@ Allows judges / operators to step through the historical timeline and watch the 
 hours before physical slope failure occurs.
 """
 
-from typing import List, Dict, Any
-from fastapi import APIRouter, HTTPException, Path, status
+from typing import List, Dict, Any, Optional
+import json
+from pathlib import Path
+from fastapi import APIRouter, HTTPException, Path as ApiPath, Query, status
 
 from backend.replay_engine import replay_engine, HISTORIC_2022_STEPS
 from backend.schemas import ReplayStepDetail
 
-router = APIRouter(prefix="/replay", tags=["Historic Disaster Replay Demo (2022 Tupul)"])
+router = APIRouter(prefix="/replay", tags=["Historic Disaster Replay & Backtest"])
+_REPLAY_DIR = Path("data/replays")
+_BACKTEST_REPORT = Path("checkpoints/backtest_2025_report.json")
+
+
+def _load_replay_file(replay_id: str) -> Dict[str, Any]:
+    safe_id = "".join(c for c in replay_id if c.isalnum() or c in ("_", "-"))
+    if safe_id != replay_id or not safe_id:
+        raise HTTPException(status_code=400, detail="Invalid replay_id format.")
+    p = _REPLAY_DIR / f"{safe_id}.json"
+    if not p.exists():
+        raise HTTPException(status_code=404, detail=f"Replay '{replay_id}' not found.")
+    return json.loads(p.read_text(encoding="utf-8"))
+
+
+@router.get("/historical", summary="List Available Historical 2025 Replays")
+async def list_historical_replays():
+    if not _BACKTEST_REPORT.exists():
+        return {"status": "BLOCKED_MISSING_BACKTEST_REPORT", "replays": []}
+    rep = json.loads(_BACKTEST_REPORT.read_text(encoding="utf-8"))
+    return {
+        "status": rep.get("verification_status", "PARTIAL"),
+        "report_version": rep.get("report_version"),
+        "replays": rep.get("replays", []),
+    }
+
+
+@router.get("/backtest-report", summary="Get 2025 Backtest Aggregate Report")
+async def get_backtest_report():
+    if not _BACKTEST_REPORT.exists():
+        raise HTTPException(status_code=404, detail="Backtest report not yet generated.")
+    return json.loads(_BACKTEST_REPORT.read_text(encoding="utf-8"))
+
+
+@router.get("/historical/{replay_id}", summary="Get Historical Replay Metadata & Paginated Frames")
+async def get_historical_replay(
+    replay_id: str,
+    offset: int = Query(0, ge=0),
+    limit: int = Query(50, ge=1, le=200),
+    corridor_id: Optional[str] = Query(None),
+    segment_id: Optional[str] = Query(None),
+):
+    data = _load_replay_file(replay_id)
+    frames = data.get("frames", [])
+    if corridor_id:
+        frames = [f for f in frames if f.get("corridor_id") == corridor_id]
+    if segment_id:
+        frames = [f for f in frames if f.get("segment_id") == segment_id]
+    total = len(frames)
+    sliced = frames[offset : offset + limit]
+    return {
+        "replay_id": data.get("replay_id"),
+        "event": data.get("event"),
+        "coverage_pct": data.get("coverage_pct"),
+        "pagination": {"offset": offset, "limit": limit, "total_frames": total},
+        "frames": sliced,
+    }
+
+
+@router.get("/historical/{replay_id}/events/{event_id}", summary="Get Event-Specific Backtest Result")
+async def get_historical_event_result(replay_id: str, event_id: str):
+    _ = _load_replay_file(replay_id)
+    if not _BACKTEST_REPORT.exists():
+        raise HTTPException(status_code=404, detail="Backtest report not found.")
+    rep = json.loads(_BACKTEST_REPORT.read_text(encoding="utf-8"))
+    for ev in rep.get("event_results", []):
+        if ev.get("event_id") == event_id:
+            return ev
+    raise HTTPException(status_code=404, detail=f"Event '{event_id}' not found in backtest report.")
 
 
 @router.get(
@@ -40,7 +110,7 @@ async def get_replay_timeline():
     )
 )
 async def execute_replay_step(
-    step_index: int = Path(..., ge=0, le=5, description="Step index (0 to 5)")
+    step_index: int = ApiPath(..., ge=0, le=5, description="Step index (0 to 5)")
 ):
     try:
         return replay_engine.execute_step(step_index)

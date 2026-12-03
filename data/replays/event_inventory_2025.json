@@ -1,0 +1,70 @@
+{
+  "inventory_version": "2025_gsi_audit_v1.0.0",
+  "generated_at": "2026-12-03T05:14:43.212264+00:00",
+  "events": [
+    {
+      "event_id": "E01",
+      "event_date": "2025-05-31",
+      "event_timestamp_utc": "2025-05-31T15:30:00Z",
+      "event_time_precision": "hour_exact",
+      "corridor_id": "NH2-KOHIMA-IMPHAL",
+      "segment_id": "NH2-KOHIMA-IMPHAL-SEG-00061",
+      "latitude": 25.62083,
+      "longitude": 94.11572,
+      "source": "GSI Landslide Inventory",
+      "source_reference": "NA/KOH/83K02/2025/01",
+      "raw_history": "June 2017, 31 May 2025 at 21:00hrs",
+      "location_accuracy_m": 457.1,
+      "verification_status": "VERIFIED",
+      "notes": "Matched within 457.1 m of centerline (Kohima, Nagaland)."
+    },
+    {
+      "event_id": "E02",
+      "event_date": "2025-07-07",
+      "event_timestamp_utc": "2025-07-07T23:59:59Z",
+      "event_time_precision": "date_precision",
+      "corridor_id": "NH2-KOHIMA-IMPHAL",
+      "segment_id": "NH2-KOHIMA-IMPHAL-SEG-00058",
+      "latitude": 25.623067,
+      "longitude": 94.114196,
+      "source": "GSI Landslide Inventory",
+      "source_reference": "3375",
+      "raw_history": "07 July 2025",
+      "location_accuracy_m": 317.4,
+      "verification_status": "VERIFIED",
+      "notes": "Matched within 317.4 m of centerline (Kohima, Nagaland)."
+    },
+    {
+      "event_id": "E03",
+      "event_date": "2025-09-10",
+      "event_timestamp_utc": "2025-09-10T23:59:59Z",
+      "event_time_precision": "date_precision",
+      "corridor_id": "NH37-IMPHAL-JIRIBAM",
+      "segment_id": "NH37-IMPHAL-JIRIBAM-SEG-00268",
+      "latitude": 24.788159,
+      "longitude": 93.663215,
+      "source": "GSI Landslide Inventory",
+      "source_reference": "5779",
+      "raw_history": "10 Septemebr 2025",
+      "location_accuracy_m": 2631.1,
+      "verification_status": "PARTIALLY_VERIFIED",
+      "notes": "Date verified (10 Septemebr 2025), but point is 2631.1 m from coarse centerline (>500 m, within 3 km AOI)."
+    },
+    {
+      "event_id": "E04",
+      "event_date": "2025-09-15",
+      "event_timestamp_utc": "2025-09-15T23:59:59Z",
+      "event_time_precision": "date_precision",
+      "corridor_id": "NH2-KOHIMA-IMPHAL",
+      "segment_id": "NH2-KOHIMA-IMPHAL-SEG-00218",
+      "latitude": 25.476047,
+      "longitude": 94.146074,
+      "source": "GSI Landslide Inventory",
+      "source_reference": "MN/SEN/83K03/2025/01",
+      "raw_history": "2024, 15 September 2025",
+      "location_accuracy_m": 1941.6,
+      "verification_status": "PARTIALLY_VERIFIED",
+      "notes": "Date verified (2024, 15 September 2025), but point is 1941.6 m from coarse centerline (>500 m, within 3 km AOI)."
+    }
+  ]
+}

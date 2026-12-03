@@ -1,0 +1,668 @@
+{
+  "replay_id": "replay_2025_e01",
+  "event": {
+    "event_id": "E01",
+    "event_date": "2025-05-31",
+    "event_timestamp_utc": "2025-05-31T15:30:00Z",
+    "event_time_precision": "hour_exact",
+    "corridor_id": "NH2-KOHIMA-IMPHAL",
+    "segment_id": "NH2-KOHIMA-IMPHAL-SEG-00061",
+    "latitude": 25.62083,
+    "longitude": 94.11572,
+    "source": "GSI Landslide Inventory",
+    "source_reference": "NA/KOH/83K02/2025/01",
+    "raw_history": "June 2017, 31 May 2025 at 21:00hrs",
+    "location_accuracy_m": 457.1,
+    "verification_status": "VERIFIED",
+    "notes": "Matched within 457.1 m of centerline (Kohima, Nagaland)."
+  },
+  "frame_count": 15,
+  "coverage_pct": 100.0,
+  "frames": [
+    {
+      "replay_id": "replay_2025_e01",
+      "timestamp": "2025-05-17T03:00:00Z",
+      "corridor_id": "NH2-KOHIMA-IMPHAL",
+      "segment_id": "NH2-KOHIMA-IMPHAL-SEG-00061",
+      "event_id": "E01",
+      "raw_probability": 0.0357695756038236,
+      "calibrated_probability": 0.13263948162601955,
+      "alert_tier": "GREEN",
+      "previous_alert_tier": "GREEN",
+      "transition_reason": null,
+      "weather_status": "FRESH",
+      "weather_data_age_minutes": 0,
+      "analysis_mode": "retrospective_observation_time",
+      "rain_1h": null,
+      "rain_3h": null,
+      "rain_24h": 0.29615581035614014,
+      "api_7d": 9.613908792989522,
+      "api_30d": 53.785511015936194,
+      "shap_drivers": [
+        {
+          "feature": "rain_24h",
+          "value": 0.2962,
+          "shap_contribution": -0.932377,
+          "direction": "DECREASES_RISK"
+        },
+        {
+          "feature": "api_30d",
+          "value": 53.7855,
+          "shap_contribution": -0.441074,
+          "direction": "DECREASES_RISK"
+        },
+        {
+          "feature": "api_7d",
+          "value": 9.6139,
+          "shap_contribution": -0.376256,
+          "direction": "DECREASES_RISK"
+        }
+      ],
+      "model_version": "phase3_model_v1.0.0",
+      "calibration_version": "LOADED",
+      "data_coverage": 1.0
+    },
+    {
+      "replay_id": "replay_2025_e01",
+      "timestamp": "2025-05-18T03:00:00Z",
+      "corridor_id": "NH2-KOHIMA-IMPHAL",
+      "segment_id": "NH2-KOHIMA-IMPHAL-SEG-00061",
+      "event_id": "E01",
+      "raw_probability": 0.0357695756038236,
+      "calibrated_probability": 0.13263948162601955,
+      "alert_tier": "GREEN",
+      "previous_alert_tier": "GREEN",
+      "transition_reason": null,
+      "weather_status": "FRESH",
+      "weather_data_age_minutes": 0,
+      "analysis_mode": "retrospective_observation_time",
+      "rain_1h": null,
+      "rain_3h": null,
+      "rain_24h": 0.4450535178184509,
+      "api_7d": 8.305695158119844,
+      "api_30d": 50.5449814748493,
+      "shap_drivers": [
+        {
+          "feature": "rain_24h",
+          "value": 0.4451,
+          "shap_contribution": -0.932377,
+          "direction": "DECREASES_RISK"
+        },
+        {
+          "feature": "api_30d",
+          "value": 50.545,
+          "shap_contribution": -0.441074,
+          "direction": "DECREASES_RISK"
+        },
+        {
+          "feature": "api_7d",
+          "value": 8.3057,
+          "shap_contribution": -0.376256,
+          "direction": "DECREASES_RISK"
+        }
+      ],
+      "model_version": "phase3_model_v1.0.0",
+      "calibration_version": "LOADED",
+      "data_coverage": 1.0
+    },
+    {
+      "replay_id": "replay_2025_e01",
+      "timestamp": "2025-05-19T03:00:00Z",
+      "corridor_id": "NH2-KOHIMA-IMPHAL",
+      "segment_id": "NH2-KOHIMA-IMPHAL-SEG-00061",
+      "event_id": "E01",
+      "raw_probability": 0.05347239597902019,
+      "calibrated_probability": 0.1547627730897531,
+      "alert_tier": "GREEN",
+      "previous_alert_tier": "GREEN",
+      "transition_reason": null,
+      "weather_status": "FRESH",
+      "weather_data_age_minutes": 0,
+      "analysis_mode": "retrospective_observation_time",
+      "rain_1h": null,
+      "rain_3h": null,
+      "rain_24h": 1.871882677078247,
+      "api_7d": 7.273360160839629,
+      "api_30d": 46.94577529649137,
+      "shap_drivers": [
+        {
+          "feature": "rain_24h",
+          "value": 1.8719,
+          "shap_contribution": -0.519538,
+          "direction": "DECREASES_RISK"
+        },
+        {
+          "feature": "api_30d",
+          "value": 46.9458,
+          "shap_contribution": -0.441074,
+          "direction": "DECREASES_RISK"
+        },
+        {
+          "feature": "api_7d",
+          "value": 7.2734,
+          "shap_contribution": -0.368497,
+          "direction": "DECREASES_RISK"
+        }
+      ],
+      "model_version": "phase3_model_v1.0.0",
+      "calibration_version": "LOADED",
+      "data_coverage": 1.0
+    },
+    {
+      "replay_id": "replay_2025_e01",
+      "timestamp": "2025-05-20T03:00:00Z",
+      "corridor_id": "NH2-KOHIMA-IMPHAL",
+      "segment_id": "NH2-KOHIMA-IMPHAL-SEG-00061",
+      "event_id": "E01",
+      "raw_probability": 0.06879223743857514,
+      "calibrated_probability": 0.17039014383664827,
+      "alert_tier": "GREEN",
+      "previous_alert_tier": "GREEN",
+      "transition_reason": null,
+      "weather_status": "FRESH",
+      "weather_data_age_minutes": 0,
+      "analysis_mode": "retrospective_observation_time",
+      "rain_1h": null,
+      "rain_3h": null,
+      "rain_24h": 3.8784308433532715,
+      "api_7d": 5.23961969434212,
+      "api_30d": 46.114065517691294,
+      "shap_drivers": [
+        {
+          "feature": "api_30d",
+          "value": 46.1141,
+          "shap_contribution": -0.441074,
+          "direction": "DECREASES_RISK"
+        },
+        {
+          "feature": "api_7d",
+          "value": 5.2396,
+          "shap_contribution": -0.368497,
+          "direction": "DECREASES_RISK"
+        },
+        {
+          "feature": "rain_24h",
+          "value": 3.8784,
+          "shap_contribution": -0.251295,
+          "direction": "DECREASES_RISK"
+        }
+      ],
+      "model_version": "phase3_model_v1.0.0",
+      "calibration_version": "LOADED",
+      "data_coverage": 1.0
+    },
+    {
+      "replay_id": "replay_2025_e01",
+      "timestamp": "2025-05-21T03:00:00Z",
+      "corridor_id": "NH2-KOHIMA-IMPHAL",
+      "segment_id": "NH2-KOHIMA-IMPHAL-SEG-00061",
+      "event_id": "E01",
+      "raw_probability": 0.22817447257198817,
+      "calibrated_probability": 0.2710949277076667,
+      "alert_tier": "GREEN",
+      "previous_alert_tier": "GREEN",
+      "transition_reason": null,
+      "weather_status": "FRESH",
+      "weather_data_age_minutes": 0,
+      "analysis_mode": "retrospective_observation_time",
+      "rain_1h": null,
+      "rain_3h": null,
+      "rain_24h": 10.417487144470215,
+      "api_7d": 7.071738753863922,
+      "api_30d": 46.56357169418245,
+      "shap_drivers": [
+        {
+          "feature": "rain_24h",
+          "value": 10.4175,
+          "shap_contribution": 1.135448,
+          "direction": "INCREASES_RISK"
+        },
+        {
+          "feature": "api_30d",
+          "value": 46.5636,
+          "shap_contribution": -0.441074,
+          "direction": "DECREASES_RISK"
+        },
+        {
+          "feature": "api_7d",
+          "value": 7.0717,
+          "shap_contribution": -0.368497,
+          "direction": "DECREASES_RISK"
+        }
+      ],
+      "model_version": "phase3_model_v1.0.0",
+      "calibration_version": "LOADED",
+      "data_coverage": 1.0
+    },
+    {
+      "replay_id": "replay_2025_e01",
+      "timestamp": "2025-05-22T03:00:00Z",
+      "corridor_id": "NH2-KOHIMA-IMPHAL",
+      "segment_id": "NH2-KOHIMA-IMPHAL-SEG-00061",
+      "event_id": "E01",
+      "raw_probability": 0.06879223743857514,
+      "calibrated_probability": 0.17039014383664827,
+      "alert_tier": "GREEN",
+      "previous_alert_tier": "GREEN",
+      "transition_reason": null,
+      "weather_status": "FRESH",
+      "weather_data_age_minutes": 0,
+      "analysis_mode": "retrospective_observation_time",
+      "rain_1h": null,
+      "rain_3h": null,
+      "rain_24h": 5.093474864959717,
+      "api_7d": 14.496458615576596,
+      "api_30d": 53.55968266331996,
+      "shap_drivers": [
+        {
+          "feature": "api_30d",
+          "value": 53.5597,
+          "shap_contribution": -0.441074,
+          "direction": "DECREASES_RISK"
+        },
+        {
+          "feature": "api_7d",
+          "value": 14.4965,
+          "shap_contribution": -0.368497,
+          "direction": "DECREASES_RISK"
+        },
+        {
+          "feature": "rain_24h",
+          "value": 5.0935,
+          "shap_contribution": -0.251295,
+          "direction": "DECREASES_RISK"
+        }
+      ],
+      "model_version": "phase3_model_v1.0.0",
+      "calibration_version": "LOADED",
+      "data_coverage": 1.0
+    },
+    {
+      "replay_id": "replay_2025_e01",
+      "timestamp": "2025-05-23T03:00:00Z",
+      "corridor_id": "NH2-KOHIMA-IMPHAL",
+      "segment_id": "NH2-KOHIMA-IMPHAL-SEG-00061",
+      "event_id": "E01",
+      "raw_probability": 0.05347239597902019,
+      "calibrated_probability": 0.1547627730897531,
+      "alert_tier": "GREEN",
+      "previous_alert_tier": "GREEN",
+      "transition_reason": null,
+      "weather_status": "FRESH",
+      "weather_data_age_minutes": 0,
+      "analysis_mode": "retrospective_observation_time",
+      "rain_1h": null,
+      "rain_3h": null,
+      "rain_24h": 2.725148916244507,
+      "api_7d": 16.8612120043339,
+      "api_30d": 54.42127846902234,
+      "shap_drivers": [
+        {
+          "feature": "rain_24h",
+          "value": 2.7251,
+          "shap_contribution": -0.519538,
+          "direction": "DECREASES_RISK"
+        },
+        {
+          "feature": "api_30d",
+          "value": 54.4213,
+          "shap_contribution": -0.441074,
+          "direction": "DECREASES_RISK"
+        },
+        {
+          "feature": "api_7d",
+          "value": 16.8612,
+          "shap_contribution": -0.368497,
+          "direction": "DECREASES_RISK"
+        }
+      ],
+      "model_version": "phase3_model_v1.0.0",
+      "calibration_version": "LOADED",
+      "data_coverage": 1.0
+    },
+    {
+      "replay_id": "replay_2025_e01",
+      "timestamp": "2025-05-24T03:00:00Z",
+      "corridor_id": "NH2-KOHIMA-IMPHAL",
+      "segment_id": "NH2-KOHIMA-IMPHAL-SEG-00061",
+      "event_id": "E01",
+      "raw_probability": 0.05347239597902019,
+      "calibrated_probability": 0.1547627730897531,
+      "alert_tier": "GREEN",
+      "previous_alert_tier": "GREEN",
+      "transition_reason": null,
+      "weather_status": "FRESH",
+      "weather_data_age_minutes": 0,
+      "analysis_mode": "retrospective_observation_time",
+      "rain_1h": null,
+      "rain_3h": null,
+      "rain_24h": 1.1758747100830078,
+      "api_7d": 16.058703567069728,
+      "api_30d": 53.942432841747355,
+      "shap_drivers": [
+        {
+          "feature": "rain_24h",
+          "value": 1.1759,
+          "shap_contribution": -0.519538,
+          "direction": "DECREASES_RISK"
+        },
+        {
+          "feature": "api_30d",
+          "value": 53.9424,
+          "shap_contribution": -0.441074,
+          "direction": "DECREASES_RISK"
+        },
+        {
+          "feature": "api_7d",
+          "value": 16.0587,
+          "shap_contribution": -0.368497,
+          "direction": "DECREASES_RISK"
+        }
+      ],
+      "model_version": "phase3_model_v1.0.0",
+      "calibration_version": "LOADED",
+      "data_coverage": 1.0
+    },
+    {
+      "replay_id": "replay_2025_e01",
+      "timestamp": "2025-05-25T03:00:00Z",
+      "corridor_id": "NH2-KOHIMA-IMPHAL",
+      "segment_id": "NH2-KOHIMA-IMPHAL-SEG-00061",
+      "event_id": "E01",
+      "raw_probability": 0.22817447257198817,
+      "calibrated_probability": 0.2710949277076667,
+      "alert_tier": "GREEN",
+      "previous_alert_tier": "GREEN",
+      "transition_reason": null,
+      "weather_status": "FRESH",
+      "weather_data_age_minutes": 0,
+      "analysis_mode": "retrospective_observation_time",
+      "rain_1h": null,
+      "rain_3h": null,
+      "rain_24h": 10.422514915466309,
+      "api_7d": 14.744738577563956,
+      "api_30d": 52.169308202498165,
+      "shap_drivers": [
+        {
+          "feature": "rain_24h",
+          "value": 10.4225,
+          "shap_contribution": 1.135448,
+          "direction": "INCREASES_RISK"
+        },
+        {
+          "feature": "api_30d",
+          "value": 52.1693,
+          "shap_contribution": -0.441074,
+          "direction": "DECREASES_RISK"
+        },
+        {
+          "feature": "api_7d",
+          "value": 14.7447,
+          "shap_contribution": -0.368497,
+          "direction": "DECREASES_RISK"
+        }
+      ],
+      "model_version": "phase3_model_v1.0.0",
+      "calibration_version": "LOADED",
+      "data_coverage": 1.0
+    },
+    {
+      "replay_id": "replay_2025_e01",
+      "timestamp": "2025-05-26T03:00:00Z",
+      "corridor_id": "NH2-KOHIMA-IMPHAL",
+      "segment_id": "NH2-KOHIMA-IMPHAL-SEG-00061",
+      "event_id": "E01",
+      "raw_probability": 0.22817447257198817,
+      "calibrated_probability": 0.2710949277076667,
+      "alert_tier": "GREEN",
+      "previous_alert_tier": "GREEN",
+      "transition_reason": null,
+      "weather_status": "FRESH",
+      "weather_data_age_minutes": 0,
+      "analysis_mode": "retrospective_observation_time",
+      "rain_1h": null,
+      "rain_3h": null,
+      "rain_24h": 23.58681869506836,
+      "api_7d": 21.527608282604465,
+      "api_30d": 59.539183882951846,
+      "shap_drivers": [
+        {
+          "feature": "rain_24h",
+          "value": 23.5868,
+          "shap_contribution": 1.135448,
+          "direction": "INCREASES_RISK"
+        },
+        {
+          "feature": "api_30d",
+          "value": 59.5392,
+          "shap_contribution": -0.441074,
+          "direction": "DECREASES_RISK"
+        },
+        {
+          "feature": "api_7d",
+          "value": 21.5276,
+          "shap_contribution": -0.368497,
+          "direction": "DECREASES_RISK"
+        }
+      ],
+      "model_version": "phase3_model_v1.0.0",
+      "calibration_version": "LOADED",
+      "data_coverage": 1.0
+    },
+    {
+      "replay_id": "replay_2025_e01",
+      "timestamp": "2025-05-27T03:00:00Z",
+      "corridor_id": "NH2-KOHIMA-IMPHAL",
+      "segment_id": "NH2-KOHIMA-IMPHAL-SEG-00061",
+      "event_id": "E01",
+      "raw_probability": 0.23520495833844438,
+      "calibrated_probability": 0.2744497670104748,
+      "alert_tier": "GREEN",
+      "previous_alert_tier": "GREEN",
+      "transition_reason": null,
+      "weather_status": "FRESH",
+      "weather_data_age_minutes": 0,
+      "analysis_mode": "retrospective_observation_time",
+      "rain_1h": null,
+      "rain_3h": null,
+      "rain_24h": 8.48036003112793,
+      "api_7d": 38.26654692381413,
+      "api_30d": 79.07189959333506,
+      "shap_drivers": [
+        {
+          "feature": "rain_24h",
+          "value": 8.4804,
+          "shap_contribution": 1.135448,
+          "direction": "INCREASES_RISK"
+        },
+        {
+          "feature": "api_30d",
+          "value": 79.0719,
+          "shap_contribution": -0.441074,
+          "direction": "DECREASES_RISK"
+        },
+        {
+          "feature": "api_7d",
+          "value": 38.2665,
+          "shap_contribution": -0.328999,
+          "direction": "DECREASES_RISK"
+        }
+      ],
+      "model_version": "phase3_model_v1.0.0",
+      "calibration_version": "LOADED",
+      "data_coverage": 1.0
+    },
+    {
+      "replay_id": "replay_2025_e01",
+      "timestamp": "2025-05-28T03:00:00Z",
+      "corridor_id": "NH2-KOHIMA-IMPHAL",
+      "segment_id": "NH2-KOHIMA-IMPHAL-SEG-00061",
+      "event_id": "E01",
+      "raw_probability": 0.05550710146273948,
+      "calibrated_probability": 0.15698804497518468,
+      "alert_tier": "GREEN",
+      "previous_alert_tier": "GREEN",
+      "transition_reason": null,
+      "weather_status": "FRESH",
+      "weather_data_age_minutes": 0,
+      "analysis_mode": "retrospective_observation_time",
+      "rain_1h": null,
+      "rain_3h": null,
+      "rain_24h": 2.2058145999908447,
+      "api_7d": 39.067274767998875,
+      "api_30d": 82.06607620286995,
+      "shap_drivers": [
+        {
+          "feature": "rain_24h",
+          "value": 2.2058,
+          "shap_contribution": -0.519538,
+          "direction": "DECREASES_RISK"
+        },
+        {
+          "feature": "api_30d",
+          "value": 82.0661,
+          "shap_contribution": -0.441074,
+          "direction": "DECREASES_RISK"
+        },
+        {
+          "feature": "api_7d",
+          "value": 39.0673,
+          "shap_contribution": -0.328999,
+          "direction": "DECREASES_RISK"
+        }
+      ],
+      "model_version": "phase3_model_v1.0.0",
+      "calibration_version": "LOADED",
+      "data_coverage": 1.0
+    },
+    {
+      "replay_id": "replay_2025_e01",
+      "timestamp": "2025-05-29T03:00:00Z",
+      "corridor_id": "NH2-KOHIMA-IMPHAL",
+      "segment_id": "NH2-KOHIMA-IMPHAL-SEG-00061",
+      "event_id": "E01",
+      "raw_probability": 0.23520495833844438,
+      "calibrated_probability": 0.2744497670104748,
+      "alert_tier": "GREEN",
+      "previous_alert_tier": "GREEN",
+      "transition_reason": null,
+      "weather_status": "FRESH",
+      "weather_data_age_minutes": 0,
+      "analysis_mode": "retrospective_observation_time",
+      "rain_1h": null,
+      "rain_3h": null,
+      "rain_24h": 16.78547477722168,
+      "api_7d": 32.38639040014879,
+      "api_30d": 80.16190218999229,
+      "shap_drivers": [
+        {
+          "feature": "rain_24h",
+          "value": 16.7855,
+          "shap_contribution": 1.135448,
+          "direction": "INCREASES_RISK"
+        },
+        {
+          "feature": "api_30d",
+          "value": 80.1619,
+          "shap_contribution": -0.441074,
+          "direction": "DECREASES_RISK"
+        },
+        {
+          "feature": "api_7d",
+          "value": 32.3864,
+          "shap_contribution": -0.328999,
+          "direction": "DECREASES_RISK"
+        }
+      ],
+      "model_version": "phase3_model_v1.0.0",
+      "calibration_version": "LOADED",
+      "data_coverage": 1.0
+    },
+    {
+      "replay_id": "replay_2025_e01",
+      "timestamp": "2025-05-30T03:00:00Z",
+      "corridor_id": "NH2-KOHIMA-IMPHAL",
+      "segment_id": "NH2-KOHIMA-IMPHAL-SEG-00061",
+      "event_id": "E01",
+      "raw_probability": 0.24150899883810603,
+      "calibrated_probability": 0.2774205969776445,
+      "alert_tier": "GREEN",
+      "previous_alert_tier": "GREEN",
+      "transition_reason": null,
+      "weather_status": "FRESH",
+      "weather_data_age_minutes": 0,
+      "analysis_mode": "retrospective_observation_time",
+      "rain_1h": null,
+      "rain_3h": null,
+      "rain_24h": 35.72547912597656,
+      "api_7d": 40.78849142601415,
+      "api_30d": 90.42002491272488,
+      "shap_drivers": [
+        {
+          "feature": "rain_24h",
+          "value": 35.7255,
+          "shap_contribution": 1.135448,
+          "direction": "INCREASES_RISK"
+        },
+        {
+          "feature": "api_30d",
+          "value": 90.42,
+          "shap_contribution": -0.441074,
+          "direction": "DECREASES_RISK"
+        },
+        {
+          "feature": "api_7d",
+          "value": 40.7885,
+          "shap_contribution": -0.294273,
+          "direction": "DECREASES_RISK"
+        }
+      ],
+      "model_version": "phase3_model_v1.0.0",
+      "calibration_version": "LOADED",
+      "data_coverage": 1.0
+    },
+    {
+      "replay_id": "replay_2025_e01",
+      "timestamp": "2025-05-31T03:00:00Z",
+      "corridor_id": "NH2-KOHIMA-IMPHAL",
+      "segment_id": "NH2-KOHIMA-IMPHAL-SEG-00061",
+      "event_id": "E01",
+      "raw_probability": 0.599948404645197,
+      "calibrated_probability": 0.42708927107345096,
+      "alert_tier": "YELLOW",
+      "previous_alert_tier": "GREEN",
+      "transition_reason": "YELLOW WATCH: 0.35 <= P_cal=0.4271 < 0.65.",
+      "weather_status": "FRESH",
+      "weather_data_age_minutes": 0,
+      "analysis_mode": "retrospective_observation_time",
+      "rain_1h": null,
+      "rain_3h": null,
+      "rain_24h": 57.300174713134766,
+      "api_7d": 65.03538568187875,
+      "api_30d": 119.53041639765418,
+      "shap_drivers": [
+        {
+          "feature": "rain_24h",
+          "value": 57.3002,
+          "shap_contribution": 1.122913,
+          "direction": "INCREASES_RISK"
+        },
+        {
+          "feature": "api_7d",
+          "value": 65.0354,
+          "shap_contribution": 0.498455,
+          "direction": "INCREASES_RISK"
+        },
+        {
+          "feature": "api_30d",
+          "value": 119.5304,
+          "shap_contribution": 0.328407,
+          "direction": "INCREASES_RISK"
+        }
+      ],
+      "model_version": "phase3_model_v1.0.0",
+      "calibration_version": "LOADED",
+      "data_coverage": 1.0
+    }
+  ]
+}

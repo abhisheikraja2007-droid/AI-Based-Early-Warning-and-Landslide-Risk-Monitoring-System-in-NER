@@ -1,0 +1,668 @@
+{
+  "replay_id": "replay_2025_e03",
+  "event": {
+    "event_id": "E03",
+    "event_date": "2025-09-10",
+    "event_timestamp_utc": "2025-09-10T23:59:59Z",
+    "event_time_precision": "date_precision",
+    "corridor_id": "NH37-IMPHAL-JIRIBAM",
+    "segment_id": "NH37-IMPHAL-JIRIBAM-SEG-00268",
+    "latitude": 24.788159,
+    "longitude": 93.663215,
+    "source": "GSI Landslide Inventory",
+    "source_reference": "5779",
+    "raw_history": "10 Septemebr 2025",
+    "location_accuracy_m": 2631.1,
+    "verification_status": "PARTIALLY_VERIFIED",
+    "notes": "Date verified (10 Septemebr 2025), but point is 2631.1 m from coarse centerline (>500 m, within 3 km AOI)."
+  },
+  "frame_count": 15,
+  "coverage_pct": 100.0,
+  "frames": [
+    {
+      "replay_id": "replay_2025_e03",
+      "timestamp": "2025-08-27T03:00:00Z",
+      "corridor_id": "NH37-IMPHAL-JIRIBAM",
+      "segment_id": "NH37-IMPHAL-JIRIBAM-SEG-00268",
+      "event_id": "E03",
+      "raw_probability": 0.07975023209264862,
+      "calibrated_probability": 0.1802719842362353,
+      "alert_tier": "GREEN",
+      "previous_alert_tier": "GREEN",
+      "transition_reason": null,
+      "weather_status": "FRESH",
+      "weather_data_age_minutes": 0,
+      "analysis_mode": "retrospective_observation_time",
+      "rain_1h": null,
+      "rain_3h": null,
+      "rain_24h": 0.0,
+      "api_7d": 42.43439858182612,
+      "api_30d": 147.41344306616162,
+      "shap_drivers": [
+        {
+          "feature": "rain_24h",
+          "value": 0.0,
+          "shap_contribution": -0.932377,
+          "direction": "DECREASES_RISK"
+        },
+        {
+          "feature": "api_30d",
+          "value": 147.4134,
+          "shap_contribution": 0.328407,
+          "direction": "INCREASES_RISK"
+        },
+        {
+          "feature": "api_7d",
+          "value": 42.4344,
+          "shap_contribution": -0.29725,
+          "direction": "DECREASES_RISK"
+        }
+      ],
+      "model_version": "phase3_model_v1.0.0",
+      "calibration_version": "LOADED",
+      "data_coverage": 1.0
+    },
+    {
+      "replay_id": "replay_2025_e03",
+      "timestamp": "2025-08-28T03:00:00Z",
+      "corridor_id": "NH37-IMPHAL-JIRIBAM",
+      "segment_id": "NH37-IMPHAL-JIRIBAM-SEG-00268",
+      "event_id": "E03",
+      "raw_probability": 0.1422882905291805,
+      "calibrated_probability": 0.22505140691404288,
+      "alert_tier": "GREEN",
+      "previous_alert_tier": "GREEN",
+      "transition_reason": null,
+      "weather_status": "FRESH",
+      "weather_data_age_minutes": 0,
+      "analysis_mode": "retrospective_observation_time",
+      "rain_1h": null,
+      "rain_3h": null,
+      "rain_24h": 3.606259822845459,
+      "api_7d": 32.36170537879583,
+      "api_30d": 132.10960759487423,
+      "shap_drivers": [
+        {
+          "feature": "api_7d",
+          "value": 32.3617,
+          "shap_contribution": -0.328999,
+          "direction": "DECREASES_RISK"
+        },
+        {
+          "feature": "api_30d",
+          "value": 132.1096,
+          "shap_contribution": 0.328407,
+          "direction": "INCREASES_RISK"
+        },
+        {
+          "feature": "rain_24h",
+          "value": 3.6063,
+          "shap_contribution": -0.251295,
+          "direction": "DECREASES_RISK"
+        }
+      ],
+      "model_version": "phase3_model_v1.0.0",
+      "calibration_version": "LOADED",
+      "data_coverage": 1.0
+    },
+    {
+      "replay_id": "replay_2025_e03",
+      "timestamp": "2025-08-29T03:00:00Z",
+      "corridor_id": "NH37-IMPHAL-JIRIBAM",
+      "segment_id": "NH37-IMPHAL-JIRIBAM-SEG-00268",
+      "event_id": "E03",
+      "raw_probability": 0.11257980406263629,
+      "calibrated_probability": 0.2056534897623043,
+      "alert_tier": "GREEN",
+      "previous_alert_tier": "GREEN",
+      "transition_reason": null,
+      "weather_status": "FRESH",
+      "weather_data_age_minutes": 0,
+      "analysis_mode": "retrospective_observation_time",
+      "rain_1h": null,
+      "rain_3h": null,
+      "rain_24h": 1.3152642250061035,
+      "api_7d": 28.542795264349845,
+      "api_30d": 126.26795003370572,
+      "shap_drivers": [
+        {
+          "feature": "rain_24h",
+          "value": 1.3153,
+          "shap_contribution": -0.519538,
+          "direction": "DECREASES_RISK"
+        },
+        {
+          "feature": "api_7d",
+          "value": 28.5428,
+          "shap_contribution": -0.328999,
+          "direction": "DECREASES_RISK"
+        },
+        {
+          "feature": "api_30d",
+          "value": 126.268,
+          "shap_contribution": 0.328407,
+          "direction": "INCREASES_RISK"
+        }
+      ],
+      "model_version": "phase3_model_v1.0.0",
+      "calibration_version": "LOADED",
+      "data_coverage": 1.0
+    },
+    {
+      "replay_id": "replay_2025_e03",
+      "timestamp": "2025-08-30T03:00:00Z",
+      "corridor_id": "NH37-IMPHAL-JIRIBAM",
+      "segment_id": "NH37-IMPHAL-JIRIBAM-SEG-00268",
+      "event_id": "E03",
+      "raw_probability": 0.38955873515718736,
+      "calibrated_probability": 0.3408316579618063,
+      "alert_tier": "GREEN",
+      "previous_alert_tier": "GREEN",
+      "transition_reason": null,
+      "weather_status": "FRESH",
+      "weather_data_age_minutes": 0,
+      "analysis_mode": "retrospective_observation_time",
+      "rain_1h": null,
+      "rain_3h": null,
+      "rain_24h": 22.14261245727539,
+      "api_7d": 20.222404883367787,
+      "api_30d": 121.1661380241955,
+      "shap_drivers": [
+        {
+          "feature": "rain_24h",
+          "value": 22.1426,
+          "shap_contribution": 1.135448,
+          "direction": "INCREASES_RISK"
+        },
+        {
+          "feature": "api_7d",
+          "value": 20.2224,
+          "shap_contribution": -0.368497,
+          "direction": "DECREASES_RISK"
+        },
+        {
+          "feature": "api_30d",
+          "value": 121.1661,
+          "shap_contribution": 0.328407,
+          "direction": "INCREASES_RISK"
+        }
+      ],
+      "model_version": "phase3_model_v1.0.0",
+      "calibration_version": "LOADED",
+      "data_coverage": 1.0
+    },
+    {
+      "replay_id": "replay_2025_e03",
+      "timestamp": "2025-08-31T03:00:00Z",
+      "corridor_id": "NH37-IMPHAL-JIRIBAM",
+      "segment_id": "NH37-IMPHAL-JIRIBAM-SEG-00268",
+      "event_id": "E03",
+      "raw_probability": 0.07689843005143264,
+      "calibrated_probability": 0.17778558556062532,
+      "alert_tier": "GREEN",
+      "previous_alert_tier": "GREEN",
+      "transition_reason": null,
+      "weather_status": "FRESH",
+      "weather_data_age_minutes": 0,
+      "analysis_mode": "retrospective_observation_time",
+      "rain_1h": null,
+      "rain_3h": null,
+      "rain_24h": 0.3485296666622162,
+      "api_7d": 31.607176956617423,
+      "api_30d": 135.98938700087697,
+      "shap_drivers": [
+        {
+          "feature": "rain_24h",
+          "value": 0.3485,
+          "shap_contribution": -0.932377,
+          "direction": "DECREASES_RISK"
+        },
+        {
+          "feature": "api_7d",
+          "value": 31.6072,
+          "shap_contribution": -0.336759,
+          "direction": "DECREASES_RISK"
+        },
+        {
+          "feature": "api_30d",
+          "value": 135.9894,
+          "shap_contribution": 0.328407,
+          "direction": "INCREASES_RISK"
+        }
+      ],
+      "model_version": "phase3_model_v1.0.0",
+      "calibration_version": "LOADED",
+      "data_coverage": 1.0
+    },
+    {
+      "replay_id": "replay_2025_e03",
+      "timestamp": "2025-09-01T03:00:00Z",
+      "corridor_id": "NH37-IMPHAL-JIRIBAM",
+      "segment_id": "NH37-IMPHAL-JIRIBAM-SEG-00268",
+      "event_id": "E03",
+      "raw_probability": 0.07414112663592085,
+      "calibrated_probability": 0.17532680990044225,
+      "alert_tier": "GREEN",
+      "previous_alert_tier": "GREEN",
+      "transition_reason": null,
+      "weather_status": "FRESH",
+      "weather_data_age_minutes": 0,
+      "analysis_mode": "retrospective_observation_time",
+      "rain_1h": null,
+      "rain_3h": null,
+      "rain_24h": 0.0,
+      "api_7d": 25.096395853763777,
+      "api_30d": 128.1947695448999,
+      "shap_drivers": [
+        {
+          "feature": "rain_24h",
+          "value": 0.0,
+          "shap_contribution": -0.932377,
+          "direction": "DECREASES_RISK"
+        },
+        {
+          "feature": "api_7d",
+          "value": 25.0964,
+          "shap_contribution": -0.376256,
+          "direction": "DECREASES_RISK"
+        },
+        {
+          "feature": "api_30d",
+          "value": 128.1948,
+          "shap_contribution": 0.328407,
+          "direction": "INCREASES_RISK"
+        }
+      ],
+      "model_version": "phase3_model_v1.0.0",
+      "calibration_version": "LOADED",
+      "data_coverage": 1.0
+    },
+    {
+      "replay_id": "replay_2025_e03",
+      "timestamp": "2025-09-02T03:00:00Z",
+      "corridor_id": "NH37-IMPHAL-JIRIBAM",
+      "segment_id": "NH37-IMPHAL-JIRIBAM-SEG-00268",
+      "event_id": "E03",
+      "raw_probability": 0.38955873515718736,
+      "calibrated_probability": 0.3408316579618063,
+      "alert_tier": "GREEN",
+      "previous_alert_tier": "GREEN",
+      "transition_reason": null,
+      "weather_status": "FRESH",
+      "weather_data_age_minutes": 0,
+      "analysis_mode": "retrospective_observation_time",
+      "rain_1h": null,
+      "rain_3h": null,
+      "rain_24h": 22.06749153137207,
+      "api_7d": 16.802259012748728,
+      "api_30d": 121.83851986466276,
+      "shap_drivers": [
+        {
+          "feature": "rain_24h",
+          "value": 22.0675,
+          "shap_contribution": 1.135448,
+          "direction": "INCREASES_RISK"
+        },
+        {
+          "feature": "api_7d",
+          "value": 16.8023,
+          "shap_contribution": -0.368497,
+          "direction": "DECREASES_RISK"
+        },
+        {
+          "feature": "api_30d",
+          "value": 121.8385,
+          "shap_contribution": 0.328407,
+          "direction": "INCREASES_RISK"
+        }
+      ],
+      "model_version": "phase3_model_v1.0.0",
+      "calibration_version": "LOADED",
+      "data_coverage": 1.0
+    },
+    {
+      "replay_id": "replay_2025_e03",
+      "timestamp": "2025-09-03T03:00:00Z",
+      "corridor_id": "NH37-IMPHAL-JIRIBAM",
+      "segment_id": "NH37-IMPHAL-JIRIBAM-SEG-00268",
+      "event_id": "E03",
+      "raw_probability": 0.07689843005143264,
+      "calibrated_probability": 0.17778558556062532,
+      "alert_tier": "GREEN",
+      "previous_alert_tier": "GREEN",
+      "transition_reason": null,
+      "weather_status": "FRESH",
+      "weather_data_age_minutes": 0,
+      "analysis_mode": "retrospective_observation_time",
+      "rain_1h": null,
+      "rain_3h": null,
+      "rain_24h": 0.18146070837974548,
+      "api_7d": 33.45550433497701,
+      "api_30d": 135.886862830712,
+      "shap_drivers": [
+        {
+          "feature": "rain_24h",
+          "value": 0.1815,
+          "shap_contribution": -0.932377,
+          "direction": "DECREASES_RISK"
+        },
+        {
+          "feature": "api_7d",
+          "value": 33.4555,
+          "shap_contribution": -0.336759,
+          "direction": "DECREASES_RISK"
+        },
+        {
+          "feature": "api_30d",
+          "value": 135.8869,
+          "shap_contribution": 0.328407,
+          "direction": "INCREASES_RISK"
+        }
+      ],
+      "model_version": "phase3_model_v1.0.0",
+      "calibration_version": "LOADED",
+      "data_coverage": 1.0
+    },
+    {
+      "replay_id": "replay_2025_e03",
+      "timestamp": "2025-09-04T03:00:00Z",
+      "corridor_id": "NH37-IMPHAL-JIRIBAM",
+      "segment_id": "NH37-IMPHAL-JIRIBAM-SEG-00268",
+      "event_id": "E03",
+      "raw_probability": 0.07689843005143264,
+      "calibrated_probability": 0.17778558556062532,
+      "alert_tier": "GREEN",
+      "previous_alert_tier": "GREEN",
+      "transition_reason": null,
+      "weather_status": "FRESH",
+      "weather_data_age_minutes": 0,
+      "analysis_mode": "retrospective_observation_time",
+      "rain_1h": null,
+      "rain_3h": null,
+      "rain_24h": 0.0,
+      "api_7d": 28.951604115547998,
+      "api_30d": 129.31828496713754,
+      "shap_drivers": [
+        {
+          "feature": "rain_24h",
+          "value": 0.0,
+          "shap_contribution": -0.932377,
+          "direction": "DECREASES_RISK"
+        },
+        {
+          "feature": "api_7d",
+          "value": 28.9516,
+          "shap_contribution": -0.336759,
+          "direction": "DECREASES_RISK"
+        },
+        {
+          "feature": "api_30d",
+          "value": 129.3183,
+          "shap_contribution": 0.328407,
+          "direction": "INCREASES_RISK"
+        }
+      ],
+      "model_version": "phase3_model_v1.0.0",
+      "calibration_version": "LOADED",
+      "data_coverage": 1.0
+    },
+    {
+      "replay_id": "replay_2025_e03",
+      "timestamp": "2025-09-05T03:00:00Z",
+      "corridor_id": "NH37-IMPHAL-JIRIBAM",
+      "segment_id": "NH37-IMPHAL-JIRIBAM-SEG-00268",
+      "event_id": "E03",
+      "raw_probability": 0.07414112663592085,
+      "calibrated_probability": 0.17532680990044225,
+      "alert_tier": "GREEN",
+      "previous_alert_tier": "GREEN",
+      "transition_reason": null,
+      "weather_status": "FRESH",
+      "weather_data_age_minutes": 0,
+      "analysis_mode": "retrospective_observation_time",
+      "rain_1h": null,
+      "rain_3h": null,
+      "rain_24h": 0.00255497801117599,
+      "api_7d": 23.832692007260114,
+      "api_30d": 122.42836472903674,
+      "shap_drivers": [
+        {
+          "feature": "rain_24h",
+          "value": 0.0026,
+          "shap_contribution": -0.932377,
+          "direction": "DECREASES_RISK"
+        },
+        {
+          "feature": "api_7d",
+          "value": 23.8327,
+          "shap_contribution": -0.376256,
+          "direction": "DECREASES_RISK"
+        },
+        {
+          "feature": "api_30d",
+          "value": 122.4284,
+          "shap_contribution": 0.328407,
+          "direction": "INCREASES_RISK"
+        }
+      ],
+      "model_version": "phase3_model_v1.0.0",
+      "calibration_version": "LOADED",
+      "data_coverage": 1.0
+    },
+    {
+      "replay_id": "replay_2025_e03",
+      "timestamp": "2025-09-06T03:00:00Z",
+      "corridor_id": "NH37-IMPHAL-JIRIBAM",
+      "segment_id": "NH37-IMPHAL-JIRIBAM-SEG-00268",
+      "event_id": "E03",
+      "raw_probability": 0.13753570425859377,
+      "calibrated_probability": 0.2221155512194331,
+      "alert_tier": "GREEN",
+      "previous_alert_tier": "GREEN",
+      "transition_reason": null,
+      "weather_status": "FRESH",
+      "weather_data_age_minutes": 0,
+      "analysis_mode": "retrospective_observation_time",
+      "rain_1h": null,
+      "rain_3h": null,
+      "rain_24h": 3.9914052486419678,
+      "api_7d": 20.119037228577284,
+      "api_30d": 116.42830656365872,
+      "shap_drivers": [
+        {
+          "feature": "api_7d",
+          "value": 20.119,
+          "shap_contribution": -0.368497,
+          "direction": "DECREASES_RISK"
+        },
+        {
+          "feature": "api_30d",
+          "value": 116.4283,
+          "shap_contribution": 0.328407,
+          "direction": "INCREASES_RISK"
+        },
+        {
+          "feature": "rain_24h",
+          "value": 3.9914,
+          "shap_contribution": -0.251295,
+          "direction": "DECREASES_RISK"
+        }
+      ],
+      "model_version": "phase3_model_v1.0.0",
+      "calibration_version": "LOADED",
+      "data_coverage": 1.0
+    },
+    {
+      "replay_id": "replay_2025_e03",
+      "timestamp": "2025-09-07T03:00:00Z",
+      "corridor_id": "NH37-IMPHAL-JIRIBAM",
+      "segment_id": "NH37-IMPHAL-JIRIBAM-SEG-00268",
+      "event_id": "E03",
+      "raw_probability": 0.07414112663592085,
+      "calibrated_probability": 0.17532680990044225,
+      "alert_tier": "GREEN",
+      "previous_alert_tier": "GREEN",
+      "transition_reason": null,
+      "weather_status": "FRESH",
+      "weather_data_age_minutes": 0,
+      "analysis_mode": "retrospective_observation_time",
+      "rain_1h": null,
+      "rain_3h": null,
+      "rain_24h": 0.49951812624931335,
+      "api_7d": 14.082823446533771,
+      "api_30d": 112.18365142521193,
+      "shap_drivers": [
+        {
+          "feature": "rain_24h",
+          "value": 0.4995,
+          "shap_contribution": -0.932377,
+          "direction": "DECREASES_RISK"
+        },
+        {
+          "feature": "api_7d",
+          "value": 14.0828,
+          "shap_contribution": -0.376256,
+          "direction": "DECREASES_RISK"
+        },
+        {
+          "feature": "api_30d",
+          "value": 112.1837,
+          "shap_contribution": 0.328407,
+          "direction": "INCREASES_RISK"
+        }
+      ],
+      "model_version": "phase3_model_v1.0.0",
+      "calibration_version": "LOADED",
+      "data_coverage": 1.0
+    },
+    {
+      "replay_id": "replay_2025_e03",
+      "timestamp": "2025-09-08T03:00:00Z",
+      "corridor_id": "NH37-IMPHAL-JIRIBAM",
+      "segment_id": "NH37-IMPHAL-JIRIBAM-SEG-00268",
+      "event_id": "E03",
+      "raw_probability": 0.07414112663592085,
+      "calibrated_probability": 0.17532680990044225,
+      "alert_tier": "GREEN",
+      "previous_alert_tier": "GREEN",
+      "transition_reason": null,
+      "weather_status": "FRESH",
+      "weather_data_age_minutes": 0,
+      "analysis_mode": "retrospective_observation_time",
+      "rain_1h": null,
+      "rain_3h": null,
+      "rain_24h": 0.5126233100891113,
+      "api_7d": 12.446162588370775,
+      "api_30d": 103.4831176462241,
+      "shap_drivers": [
+        {
+          "feature": "rain_24h",
+          "value": 0.5126,
+          "shap_contribution": -0.932377,
+          "direction": "DECREASES_RISK"
+        },
+        {
+          "feature": "api_7d",
+          "value": 12.4462,
+          "shap_contribution": -0.376256,
+          "direction": "DECREASES_RISK"
+        },
+        {
+          "feature": "api_30d",
+          "value": 103.4831,
+          "shap_contribution": 0.328407,
+          "direction": "INCREASES_RISK"
+        }
+      ],
+      "model_version": "phase3_model_v1.0.0",
+      "calibration_version": "LOADED",
+      "data_coverage": 1.0
+    },
+    {
+      "replay_id": "replay_2025_e03",
+      "timestamp": "2025-09-09T03:00:00Z",
+      "corridor_id": "NH37-IMPHAL-JIRIBAM",
+      "segment_id": "NH37-IMPHAL-JIRIBAM-SEG-00268",
+      "event_id": "E03",
+      "raw_probability": 0.10869381125560063,
+      "calibrated_probability": 0.20290446187120026,
+      "alert_tier": "GREEN",
+      "previous_alert_tier": "GREEN",
+      "transition_reason": null,
+      "weather_status": "FRESH",
+      "weather_data_age_minutes": 0,
+      "analysis_mode": "retrospective_observation_time",
+      "rain_1h": null,
+      "rain_3h": null,
+      "rain_24h": 0.7741876840591431,
+      "api_7d": 11.153730387588983,
+      "api_30d": 97.92774439560188,
+      "shap_drivers": [
+        {
+          "feature": "rain_24h",
+          "value": 0.7742,
+          "shap_contribution": -0.519538,
+          "direction": "DECREASES_RISK"
+        },
+        {
+          "feature": "api_7d",
+          "value": 11.1537,
+          "shap_contribution": -0.368497,
+          "direction": "DECREASES_RISK"
+        },
+        {
+          "feature": "api_30d",
+          "value": 97.9277,
+          "shap_contribution": 0.328407,
+          "direction": "INCREASES_RISK"
+        }
+      ],
+      "model_version": "phase3_model_v1.0.0",
+      "calibration_version": "LOADED",
+      "data_coverage": 1.0
+    },
+    {
+      "replay_id": "replay_2025_e03",
+      "timestamp": "2025-09-10T03:00:00Z",
+      "corridor_id": "NH37-IMPHAL-JIRIBAM",
+      "segment_id": "NH37-IMPHAL-JIRIBAM-SEG-00268",
+      "event_id": "E03",
+      "raw_probability": 0.07414112663592085,
+      "calibrated_probability": 0.17532680990044225,
+      "alert_tier": "GREEN",
+      "previous_alert_tier": "GREEN",
+      "transition_reason": null,
+      "weather_status": "FRESH",
+      "weather_data_age_minutes": 0,
+      "analysis_mode": "retrospective_observation_time",
+      "rain_1h": null,
+      "rain_3h": null,
+      "rain_24h": 0.6180172562599182,
+      "api_7d": 3.619853505741332,
+      "api_30d": 93.49473771827677,
+      "shap_drivers": [
+        {
+          "feature": "rain_24h",
+          "value": 0.618,
+          "shap_contribution": -0.932377,
+          "direction": "DECREASES_RISK"
+        },
+        {
+          "feature": "api_7d",
+          "value": 3.6199,
+          "shap_contribution": -0.376256,
+          "direction": "DECREASES_RISK"
+        },
+        {
+          "feature": "api_30d",
+          "value": 93.4947,
+          "shap_contribution": 0.328407,
+          "direction": "INCREASES_RISK"
+        }
+      ],
+      "model_version": "phase3_model_v1.0.0",
+      "calibration_version": "LOADED",
+      "data_coverage": 1.0
+    }
+  ]
+}
