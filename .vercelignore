@@ -1,0 +1,12 @@
+requirements.txt
+backend/
+ml/
+checkpoints/
+data/
+tests/
+.venv/
+Dockerfile
+docker-compose.yml
+render.yaml
+__pycache__/
+*.pyc
