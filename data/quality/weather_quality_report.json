@@ -1,0 +1,15 @@
+{
+  "generated_at": "2026-12-03T05:22:57.195683+00:00",
+  "imd_025_nc_days": 365,
+  "imd_aws_station_count": 0,
+  "gpm_imerg_observation_count": 0,
+  "sub_daily_availability_pct": 0.0,
+  "api7d_api30d_2025_coverage_pct": 100.0,
+  "nrt_weather_status": "WEATHER_STALE",
+  "blocked_sources": [
+    "BLOCKED_MISSING_AWS",
+    "BLOCKED_MISSING_IMERG",
+    "BLOCKED_MISSING_GSMAP"
+  ],
+  "qualification_status": "PARTIAL"
+}

@@ -1,0 +1,34 @@
+{
+  "generated_at": "2026-12-03T05:22:59.547954+00:00",
+  "qualified_scope": "NH37-IMPHAL-JIRIBAM & NH2-KOHIMA-IMPHAL (geometry & 2025 daily IMD API only)",
+  "overall_regional_status": "PARTIAL",
+  "corridors": {
+    "NH2-KOHIMA-IMPHAL": {
+      "segment_count": 988,
+      "geometry_valid_pct": 100.0,
+      "dem_terrain_pct": 0.0,
+      "sar_disturbance_pct": 0.0,
+      "imd_2025_api_pct": 100.0,
+      "sub_daily_rain_pct": 0.0,
+      "smap_pct": 0.0,
+      "status": "PARTIAL"
+    },
+    "NH37-IMPHAL-JIRIBAM": {
+      "segment_count": 890,
+      "geometry_valid_pct": 100.0,
+      "dem_terrain_pct": 0.0,
+      "sar_disturbance_pct": 0.0,
+      "imd_2025_api_pct": 100.0,
+      "sub_daily_rain_pct": 0.0,
+      "smap_pct": 0.0,
+      "status": "PARTIAL"
+    }
+  },
+  "critical_missing_modalities": [
+    "BLOCKED_MISSING_EE_CREDENTIALS (DEM, Sentinel-1, Sentinel-2)",
+    "BLOCKED_MISSING_GSI_FAULTS",
+    "BLOCKED_MISSING_IMERG",
+    "BLOCKED_MISSING_AWS",
+    "BLOCKED_MISSING_SMAP"
+  ]
+}

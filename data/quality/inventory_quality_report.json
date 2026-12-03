@@ -1,0 +1,30 @@
+{
+  "generated_at": "2026-12-03T05:22:59.535531+00:00",
+  "total_gsi_source_records": 36071,
+  "corridor_2018_2025_records": 121,
+  "canonical_event_count": 111,
+  "verification_breakdown": {
+    "UNVERIFIED": 89,
+    "PARTIALLY_VERIFIED": 14,
+    "DUPLICATE": 10,
+    "VERIFIED": 8
+  },
+  "precision_breakdown": {
+    "missing": 78,
+    "day_exact": 22,
+    "month_only": 12,
+    "year_only": 9
+  },
+  "events_by_year": {
+    "2018": 80,
+    "2019": 1,
+    "2020": 4,
+    "2023": 11,
+    "2024": 16,
+    "2025": 9
+  },
+  "events_by_corridor": {
+    "NH37-IMPHAL-JIRIBAM": 86,
+    "NH2-KOHIMA-IMPHAL": 35
+  }
+}

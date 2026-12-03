@@ -1,0 +1,12 @@
+{
+  "generated_at": "2026-12-03T05:22:57.165448+00:00",
+  "corridor_segments_total": 1878,
+  "crs": "EPSG:32646",
+  "dem_status": "BLOCKED_MISSING_EE_CREDENTIALS",
+  "sentinel1_status": "BLOCKED_MISSING_EE_CREDENTIALS",
+  "sentinel2_status": "BLOCKED_MISSING_EE_CREDENTIALS",
+  "gsi_faults_status": "BLOCKED_MISSING_GSI_FAULTS",
+  "terrain_valid_segment_pct": 0.0,
+  "sar_valid_segment_pct": 0.0,
+  "qualification_status": "BLOCKED"
+}

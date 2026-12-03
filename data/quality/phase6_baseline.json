@@ -1,0 +1,27 @@
+{
+  "generated_at": "2026-12-03T05:22:57.142158+00:00",
+  "git_branch": "main",
+  "git_commit": "94ca6ff",
+  "spatial_feature_store": {
+    "path": "data/inventory/corridor_spatial_features.parquet",
+    "row_count": 1878,
+    "crs": "EPSG:32646",
+    "corridors": {
+      "NH2-KOHIMA-IMPHAL": 988,
+      "NH37-IMPHAL-JIRIBAM": 890
+    }
+  },
+  "artifacts": {
+    "champion_model": "checkpoints/landslide_temporal_xgb.json",
+    "champion_sha256": "39cb4f166c58118a",
+    "calibrator": "checkpoints/platt_calibrator.json",
+    "calibrator_sha256": "f6ec52695ff8ef9b"
+  },
+  "phase5_backtest_summary": {
+    "total_events_evaluated": 4,
+    "total_replay_frames": 60,
+    "yellow_detections": 3,
+    "red_detections": 0
+  },
+  "phase5_verification_status": "PARTIAL"
+}
