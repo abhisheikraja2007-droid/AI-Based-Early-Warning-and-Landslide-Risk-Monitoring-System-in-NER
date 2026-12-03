@@ -161,3 +161,27 @@ class ReplayStepDetail(BaseModel):
     delta_escalations_count: int
     delta_geojson: DeltaGeoJSONFeatureCollection
     operational_advisory: str
+
+
+class CorridorSegmentInferenceRequest(BaseModel):
+    segment_id: str = Field(..., description="Stable corridor segment ID (e.g. NH37-IMPHAL-JIRIBAM-SEG-00001)")
+    window_id: Optional[str] = Field(default=None, description="Unique observation window identifier")
+    observation_timestamp: Optional[str] = Field(default=None, description="UTC ISO-8601 observation timestamp")
+    rain_1h: Optional[float] = Field(default=None, ge=0.0)
+    rain_3h: Optional[float] = Field(default=None, ge=0.0)
+    rain_24h: Optional[float] = Field(default=None, ge=0.0)
+    api_7d: Optional[float] = Field(default=None, ge=0.0)
+    api_30d: Optional[float] = Field(default=None, ge=0.0)
+    smap_surface_sm: Optional[float] = Field(default=None, ge=0.0, le=1.0)
+    weather_status: str = Field(default="WEATHER_UNAVAILABLE")
+    data_age_minutes: Optional[float] = Field(default=None, ge=0.0)
+    source_provenance: Optional[str] = Field(default=None)
+    qualifying_amber_report_id: Optional[str] = Field(default=None)
+    qualifying_amber_category: Optional[str] = Field(default=None)
+
+
+class CitizenReportVerifyRequest(BaseModel):
+    action: str = Field(..., pattern="^(verify|dismiss)$", description="Field-engineer action: verify or dismiss")
+    notes: Optional[str] = Field(default=None, description="Verification or dismissal notes")
+    segment_id: Optional[str] = Field(default=None, description="Associated corridor segment ID")
+

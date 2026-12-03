@@ -67,8 +67,8 @@ async def startup_event():
     print("FASTAPI STARTUP: Initializing In-Memory Model Cache & Database...")
     print("=" * 80)
 
-    # 1. In-Memory Model Caching
-    model_cache.load_models()
+    # 1. Lean In-Memory Model Caching (no eager PyTorch U-Net load)
+    model_cache.load_models(load_legacy_unet=False)
 
     # 2. MongoDB Geospatial Cluster Connection
     await db_manager.connect()
@@ -92,6 +92,7 @@ async def shutdown_event():
 
 app.include_router(inference.router, prefix=settings.API_V1_PREFIX)
 app.include_router(citizen_reports.router, prefix=settings.API_V1_PREFIX)
+app.include_router(citizen_reports.router, prefix="/api")
 app.include_router(sync.router, prefix=settings.API_V1_PREFIX)
 app.include_router(corridors.router, prefix=settings.API_V1_PREFIX)
 app.include_router(replay.router, prefix=settings.API_V1_PREFIX)
@@ -119,15 +120,38 @@ async def root():
 
 @app.get("/health", tags=["System"])
 async def health_check():
+    from backend.corridors import alert_state_machine
+
+    rss_info = model_cache.get_runtime_memory_mb()
+    tier_counts = alert_state_machine.get_active_tier_counts()
+
+    if model_cache.model_status != "LOADED_XGBOOST_BOOSTER" or model_cache.feature_store_status != "LOADED":
+        overall_status = "BLOCKED"
+    elif model_cache.calibration_status != "LOADED":
+        overall_status = "DEGRADED"
+    else:
+        overall_status = "HEALTHY"
+
     return {
-        "status": "healthy",
+        "status": overall_status,
         "timestamp": time.time(),
         "model_cache": {
             "spatial_pytorch_loaded": model_cache.spatial_backend is not None,
-            "temporal_xgboost_loaded": model_cache.temporal_model is not None,
+            "lazy_load_legacy_unet": model_cache.lazy_load_legacy_unet,
+            "temporal_xgboost_loaded": model_cache.temporal_booster is not None,
+            "model_status": model_cache.model_status,
+            "model_version": model_cache.model_version,
+            "calibration_status": model_cache.calibration_status,
+            "feature_store_status": model_cache.feature_store_status,
+            "feature_store_segments": len(model_cache.segment_lookup),
             "shap_explainer_ready": model_cache.shap_explainer is not None,
+            "shap_mode": model_cache.shap_mode,
             "cache_duration_seconds": round(model_cache.load_time_seconds, 3),
         },
+        "runtime_memory": rss_info,
+        "last_successful_inference_utc": model_cache.last_inference_utc,
+        "active_alerts_by_tier": tier_counts,
+        "notification_subsystem": {"status": "DRY_MODE_READY"},
         "database": {
             "mongodb_connected": db_manager.is_connected,
             "geospatial_2dsphere_ready": True,
@@ -136,7 +160,7 @@ async def health_check():
             "broker": "Redis",
             "celery_enabled": True,
             "async_off_thread": True,
-        }
+        },
     }
 
 

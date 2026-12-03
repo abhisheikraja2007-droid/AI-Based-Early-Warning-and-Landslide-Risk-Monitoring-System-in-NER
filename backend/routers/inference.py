@@ -12,7 +12,9 @@ from typing import Dict, Any, Optional
 from fastapi import APIRouter, HTTPException, BackgroundTasks, status
 from fastapi.responses import JSONResponse
 
-from backend.schemas import InferenceRequest, InferenceTaskResponse
+from backend.config import settings
+from backend.schemas import CorridorSegmentInferenceRequest, InferenceRequest, InferenceTaskResponse
+from backend.corridors import evaluate_segment_phase4
 from backend.tasks import (
     execute_heavy_raster_inference,
     run_celery_inference_task,
@@ -112,6 +114,33 @@ async def predict_landslide_async(
         poll_url=f"/api/v1/inference/tasks/{task_id}",
         message="Inference job dispatched asynchronously off the main web thread."
     )
+
+
+@router.post(
+    "/corridor-segment",
+    summary="Lean Phase 4 Corridor Segment Inference",
+    description="Fast precomputed spatial lookup + XGBoost Booster + Platt calibration + Top-3 SHAP + 4-tier alert state machine."
+)
+async def predict_corridor_segment(request: CorridorSegmentInferenceRequest):
+    res = evaluate_segment_phase4(
+        segment_id=request.segment_id,
+        window_id=request.window_id,
+        observation_timestamp=request.observation_timestamp,
+        rain_1h=request.rain_1h,
+        rain_3h=request.rain_3h,
+        rain_24h=request.rain_24h,
+        api_7d=request.api_7d,
+        api_30d=request.api_30d,
+        smap_surface_sm=request.smap_surface_sm,
+        weather_status=request.weather_status,
+        data_age_minutes=request.data_age_minutes,
+        source_provenance=request.source_provenance,
+        qualifying_amber_report_id=request.qualifying_amber_report_id,
+        qualifying_amber_category=request.qualifying_amber_category,
+    )
+    if res["inference_status"] == "SEGMENT_NOT_FOUND":
+        raise HTTPException(status_code=404, detail=res["alert_reason"])
+    return res
 
 
 @router.get(

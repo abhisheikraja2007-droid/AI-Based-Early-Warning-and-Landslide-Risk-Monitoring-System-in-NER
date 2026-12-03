@@ -233,7 +233,7 @@ class CorridorHazardManager:
             ]
 
             prob = 0.05
-            if model_cache.temporal_model is not None:
+            if model_cache.temporal_model is not None and hasattr(model_cache.temporal_model, "predict_proba"):
                 x_arr = np.array([feature_vector], dtype=np.float32)
                 prob = float(model_cache.temporal_model.predict_proba(x_arr)[0, 1])
             else:
@@ -383,3 +383,166 @@ class CorridorHazardManager:
 
 
 corridor_manager = CorridorHazardManager()
+
+from backend.alert_state_machine import AlertEvaluationInput, AlertStateMachine
+
+alert_state_machine = AlertStateMachine(db_path="data/alert_state.db")
+
+
+def evaluate_segment_phase4(
+    segment_id: str,
+    window_id: Optional[str] = None,
+    observation_timestamp: Optional[str] = None,
+    rain_1h: Optional[float] = None,
+    rain_3h: Optional[float] = None,
+    rain_24h: Optional[float] = None,
+    api_7d: Optional[float] = None,
+    api_30d: Optional[float] = None,
+    smap_surface_sm: Optional[float] = None,
+    weather_status: str = "WEATHER_UNAVAILABLE",
+    data_age_minutes: Optional[float] = None,
+    source_provenance: Optional[str] = None,
+    qualifying_amber_report_id: Optional[str] = None,
+    qualifying_amber_category: Optional[str] = None,
+    state_machine: Optional[AlertStateMachine] = None,
+) -> Dict[str, Any]:
+    """
+    Phase 4 Lean Corridor Segment Inference Pipeline:
+      - Precomputed spatial lookup (no raster math or DEM conditioning)
+      - Native NaN preservation (never zero-fills missing weather/SMAP)
+      - XGBoost Booster + Platt calibrator + Top-3 SHAP risk drivers
+      - Persistent 4-tier alert state machine
+      - Per-stage monotonic timing instrumentation
+    """
+    t_total0 = time.perf_counter()
+
+    # 1. Precomputed spatial feature lookup
+    t_l0 = time.perf_counter()
+    if not model_cache.is_loaded:
+        model_cache.load_models(load_legacy_unet=False)
+    seg_feats = model_cache.segment_lookup.get(segment_id)
+    lookup_ms = (time.perf_counter() - t_l0) * 1000.0
+
+    if seg_feats is None:
+        return {
+            "inference_status": "SEGMENT_NOT_FOUND",
+            "segment_id": segment_id,
+            "corridor_id": None,
+            "weather_status": weather_status,
+            "alert_state": "GREEN",
+            "alert_reason": f"Segment {segment_id} not found in precomputed spatial store.",
+            "total_latency_ms": round((time.perf_counter() - t_total0) * 1000.0, 3),
+        }
+
+    # 2. Assemble feature vector in exact Phase 3 order (preserving native NaN)
+    t_a0 = time.perf_counter()
+    obs_values = {
+        "rain_1h": float("nan") if rain_1h is None else float(rain_1h),
+        "rain_3h": float("nan") if rain_3h is None else float(rain_3h),
+        "rain_24h": float("nan") if rain_24h is None else float(rain_24h),
+        "api_7d": float("nan") if api_7d is None else float(api_7d),
+        "api_30d": float("nan") if api_30d is None else float(api_30d),
+        "smap_surface_sm": float("nan") if smap_surface_sm is None else float(smap_surface_sm),
+        "upslope_slope_p90": seg_feats["upslope_slope_p90"],
+        "upslope_twi_p90": seg_feats["upslope_twi_p90"],
+        "dist_to_fault_m": seg_feats["dist_to_fault_m"],
+        "road_cut_proximity": seg_feats["road_cut_proximity"],
+        "z_vh_disturbance": seg_feats["z_vh_disturbance"],
+    }
+    # If weather is stale/unavailable, do NOT treat stale/missing rainfall as zero
+    if weather_status in ("WEATHER_UNAVAILABLE", "MISSING_SOURCE"):
+        for wk in ("rain_1h", "rain_3h", "rain_24h"):
+            if rain_24h is None and wk == "rain_24h":
+                obs_values[wk] = float("nan")
+
+    feat_vec = np.array([obs_values.get(fname, float("nan")) for fname in model_cache.feature_names], dtype=np.float32)
+    assembly_ms = (time.perf_counter() - t_a0) * 1000.0
+
+    # 3. Model prediction & Platt calibration
+    pred_res = model_cache.predict_segment_raw_and_calibrated(feat_vec)
+    if pred_res["inference_status"] != "OK":
+        return {
+            "inference_status": pred_res["inference_status"],
+            "segment_id": segment_id,
+            "corridor_id": seg_feats["corridor_id"],
+            "raw_probability": None,
+            "calibrated_probability": None,
+            "calibration_status": pred_res["calibration_status"],
+            "weather_status": weather_status,
+            "data_age_minutes": data_age_minutes,
+            "model_version": model_cache.model_version,
+            "alert_state": "GREEN",
+            "alert_reason": f"Inference blocked: {pred_res['inference_status']}",
+            "top_risk_drivers": [],
+            "explanation_status": "UNAVAILABLE",
+            "source_provenance": source_provenance,
+            "total_latency_ms": round((time.perf_counter() - t_total0) * 1000.0, 3),
+        }
+
+    # 4. Top-3 SHAP risk drivers
+    shap_res = model_cache.explain_segment(feat_vec)
+
+    # 5. Update persistent 4-tier alert state machine
+    t_sm0 = time.perf_counter()
+    sm = state_machine or alert_state_machine
+    obs_ts = (
+        datetime.fromisoformat(observation_timestamp)
+        if observation_timestamp
+        else datetime.now(timezone.utc)
+    )
+    if obs_ts.tzinfo is None:
+        obs_ts = obs_ts.replace(tzinfo=timezone.utc)
+    win_id = window_id or obs_ts.strftime("%Y%m%dT%H%M%SZ")
+
+    slope_val = seg_feats["upslope_slope_p90"]
+    high_susc = bool(np.isfinite(slope_val) and slope_val >= 25.0) or (
+        pred_res["calibrated_probability"] >= 0.50
+    )
+
+    sm_res = sm.evaluate_window(
+        AlertEvaluationInput(
+            segment_id=segment_id,
+            corridor_id=seg_feats["corridor_id"],
+            window_id=win_id,
+            observation_timestamp=obs_ts,
+            model_version=model_cache.model_version,
+            calibrated_probability=pred_res["calibrated_probability"],
+            weather_status=weather_status,
+            rain_1h_mm=rain_1h,
+            rain_3h_mm=rain_3h,
+            high_susceptibility=high_susc,
+            qualifying_amber_report_id=qualifying_amber_report_id,
+            qualifying_amber_category=qualifying_amber_category,
+        )
+    )
+    state_machine_ms = (time.perf_counter() - t_sm0) * 1000.0
+    total_ms = (time.perf_counter() - t_total0) * 1000.0
+    model_cache.last_inference_utc = datetime.now(timezone.utc).isoformat()
+
+    return {
+        "inference_status": "OK",
+        "segment_id": segment_id,
+        "corridor_id": seg_feats["corridor_id"],
+        "window_id": win_id,
+        "raw_probability": round(pred_res["raw_probability"], 6),
+        "calibrated_probability": round(pred_res["calibrated_probability"], 6),
+        "calibration_status": pred_res["calibration_status"],
+        "alert_state": sm_res["alert_state"],
+        "alert_reason": sm_res["alert_reason"],
+        "state_machine_status": sm_res["status"],
+        "weather_status": weather_status,
+        "data_age_minutes": data_age_minutes,
+        "last_valid_observation_time": obs_ts.isoformat() if weather_status not in ("WEATHER_UNAVAILABLE", "DATA_STALE") else None,
+        "model_version": model_cache.model_version,
+        "top_risk_drivers": shap_res["top_risk_drivers"],
+        "explanation_status": shap_res["explanation_status"],
+        "source_provenance": source_provenance,
+        "feature_lookup_latency_ms": round(lookup_ms, 3),
+        "feature_assembly_latency_ms": round(assembly_ms, 3),
+        "model_inference_latency_ms": round(pred_res["model_ms"], 3),
+        "calibration_latency_ms": round(pred_res["calibration_ms"], 3),
+        "shap_latency_ms": round(shap_res["shap_ms"], 3),
+        "state_machine_latency_ms": round(state_machine_ms, 3),
+        "inference_latency_ms": round(total_ms, 3),
+        "runtime_memory_mb": model_cache.get_runtime_memory_mb().get("current_rss_mb"),
+    }
