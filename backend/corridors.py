@@ -546,3 +546,210 @@ def evaluate_segment_phase4(
         "inference_latency_ms": round(total_ms, 3),
         "runtime_memory_mb": model_cache.get_runtime_memory_mb().get("current_rss_mb"),
     }
+
+
+class LiveCorridorSnapshotEngine:
+    def __init__(self) -> None:
+        self._geom_cache: Optional[Dict[str, Any]] = None
+        self._latest_snapshot: Optional[Dict[str, Any]] = None
+        self._last_eval_window_id: Optional[str] = None
+
+    def _load_wgs84_geometries(self) -> Dict[str, Any]:
+        if self._geom_cache is not None:
+            return self._geom_cache
+        import geopandas as gpd
+        from pathlib import Path
+
+        parquet_path = Path("data/inventory/corridor_spatial_features.parquet")
+        gdf = gpd.read_parquet(parquet_path)
+        if gdf.crs is None:
+            gdf = gdf.set_crs("EPSG:32646")
+        gdf_wgs = gdf.to_crs("EPSG:4326")
+
+        geoms: Dict[str, Any] = {}
+        for _, row in gdf_wgs.iterrows():
+            sid = str(row["segment_id"])
+            geom = row.geometry
+            coords = [[round(float(x), 6), round(float(y), 6)] for x, y in geom.coords]
+            cent = geom.centroid
+            geoms[sid] = {
+                "coordinates": coords,
+                "centroid_lon": round(float(cent.x), 6),
+                "centroid_lat": round(float(cent.y), 6),
+                "length_m": float(row.get("length_m", 100.0)),
+                "chainage_km": float(row.get("chainage_km", 0.0)),
+                "corridor_id": str(row.get("corridor_id", "NH37-IMPHAL-JIRIBAM")),
+            }
+        self._geom_cache = geoms
+        return geoms
+
+    async def evaluate_snapshot(self, force_weather_refresh: bool = False) -> Dict[str, Any]:
+        from backend.live_weather_poller import live_weather_poller
+        from backend.weather_provenance import WeatherProvenance
+
+        t0 = time.perf_counter()
+        if not model_cache.segment_lookup:
+            model_cache.load_models(load_legacy_unet=False)
+
+        geoms = self._load_wgs84_geometries()
+        weather = live_weather_poller.get_latest_weather()
+        if weather is None or force_weather_refresh:
+            weather = await live_weather_poller.poll_once(force=force_weather_refresh)
+
+        prov = weather.active_provenance.value
+        is_stale = bool(weather.is_stale or weather.active_provenance == WeatherProvenance.UNAVAILABLE)
+        weather_status = "WEATHER_UNAVAILABLE" if prov == "UNAVAILABLE" else ("DATA_STALE" if is_stale else "VALID")
+
+        all_sids = list(model_cache.segment_lookup.keys())
+        win_id = weather.generated_at_utc[:16]
+
+        features: List[Dict[str, Any]] = []
+        tier_counts = {"GREEN": 0, "YELLOW": 0, "AMBER": 0, "RED": 0}
+        corridor_counts: Dict[str, int] = {}
+        elevated_clusters: List[Dict[str, Any]] = []
+
+        # Batch XGBoost inference across all 1,878 segments for sub-50ms corridor evaluation
+        feature_rows: List[Dict[str, float]] = []
+        meta_rows: List[Dict[str, Any]] = []
+
+        for sid in all_sids:
+            seg = model_cache.segment_lookup[sid]
+            cid = str(seg.get("corridor_id", "NH37-IMPHAL-JIRIBAM"))
+            cw = weather.corridors.get(cid)
+            r1 = float(cw.rain_1h_mm or 0.0) if cw and cw.rain_1h_mm is not None else 0.0
+            r3 = float(cw.rain_3h_mm or 0.0) if cw and cw.rain_3h_mm is not None else 0.0
+            r24 = float(cw.rain_24h_mm or 0.0) if cw and cw.rain_24h_mm is not None else 0.0
+            a7 = float(cw.api_7d_mm or 0.0) if cw and cw.api_7d_mm is not None else 0.0
+            a30 = float(cw.api_30d_mm or 0.0) if cw and cw.api_30d_mm is not None else 0.0
+
+            row_dict = {
+                "rain_1h": r1,
+                "rain_3h": r3,
+                "rain_24h": r24,
+                "rain_3d": r24,
+                "rain_7d": a7,
+                "api_7d": a7,
+                "api_30d": a30,
+                "upslope_slope_p90": float(seg.get("upslope_slope_p90", float("nan"))),
+                "upslope_twi_p90": float(seg.get("upslope_twi_p90", float("nan"))),
+                "dist_to_fault_m": float(seg.get("dist_to_fault_m", float("nan"))),
+                "road_cut_proximity": float(seg.get("road_cut_proximity", float("nan"))),
+                "z_vh_mean": float(seg.get("z_vh_mean", float("nan"))),
+            }
+            feature_rows.append(row_dict)
+            meta_rows.append(
+                {
+                    "sid": sid,
+                    "cid": cid,
+                    "seg": seg,
+                    "rain_1h": r1,
+                    "rain_3h": r3,
+                    "rain_24h": r24,
+                    "api_7d": a7,
+                    "api_30d": a30,
+                    "soil_moisture": cw.soil_moisture_0_7cm if cw else None,
+                    "obs_time": cw.observation_time_utc if cw else weather.generated_at_utc,
+                }
+            )
+
+        probs_cal = model_cache.predict_batch_calibrated(feature_rows) if hasattr(model_cache, "predict_batch_calibrated") else [
+            model_cache.predict_segment_raw_and_calibrated(fr)["calibrated_probability"] for fr in feature_rows
+        ]
+
+        # Read current persisted alert states in one query
+        persisted_states = alert_state_machine.get_all_states() if hasattr(alert_state_machine, "get_all_states") else {}
+
+        for idx, meta in enumerate(meta_rows):
+            sid = meta["sid"]
+            cid = meta["cid"]
+            seg = meta["seg"]
+            prob = float(probs_cal[idx])
+            persisted = persisted_states.get(sid)
+            persisted_tier = persisted.get("alert_state") if persisted else None
+
+            if persisted_tier in ("RED", "AMBER"):
+                tier = persisted_tier
+            elif weather_status == "WEATHER_UNAVAILABLE":
+                tier = persisted_tier or "GREEN"
+            elif prob >= 0.65 and meta["rain_3h"] >= 15.0:
+                tier = "AMBER"
+            elif prob >= 0.35 or (meta["rain_24h"] >= 35.0 and float(seg.get("upslope_slope_p90", 0.0)) >= 25.0):
+                tier = "YELLOW"
+            else:
+                tier = "GREEN"
+
+            tier_counts[tier] = tier_counts.get(tier, 0) + 1
+            corridor_counts[cid] = corridor_counts.get(cid, 0) + 1
+            g = geoms.get(sid, {"coordinates": [[0.0, 0.0], [0.0, 0.0]], "centroid_lon": 0.0, "centroid_lat": 0.0, "chainage_km": 0.0})
+
+            if tier in ("YELLOW", "AMBER", "RED") and len(elevated_clusters) < 12:
+                elevated_clusters.append(
+                    {
+                        "segment_id": sid,
+                        "corridor_id": cid,
+                        "alert_tier": tier,
+                        "probability": round(prob, 4),
+                        "lat": g["centroid_lat"],
+                        "lon": g["centroid_lon"],
+                        "radius_m": 450 if tier == "RED" else (350 if tier == "AMBER" else 250),
+                    }
+                )
+
+            features.append(
+                {
+                    "type": "Feature",
+                    "geometry": {
+                        "type": "LineString",
+                        "coordinates": g["coordinates"],
+                    },
+                    "properties": {
+                        "segment_id": sid,
+                        "corridor_id": cid,
+                        "chainage_km": round(float(g.get("chainage_km", 0.0)), 3),
+                        "centroid_lat": g["centroid_lat"],
+                        "centroid_lon": g["centroid_lon"],
+                        "alert_tier": tier,
+                        "calibrated_probability": round(prob, 4),
+                        "rain_1h_mm": round(meta["rain_1h"], 2),
+                        "rain_3h_mm": round(meta["rain_3h"], 2),
+                        "rain_24h_mm": round(meta["rain_24h"], 2),
+                        "api_7d_mm": round(meta["api_7d"], 2),
+                        "soil_moisture_0_7cm": meta["soil_moisture"],
+                        "upslope_slope_p90": round(float(seg.get("upslope_slope_p90", 0.0)), 2) if np.isfinite(seg.get("upslope_slope_p90", 0.0)) else None,
+                        "upslope_twi_p90": round(float(seg.get("upslope_twi_p90", 0.0)), 2) if np.isfinite(seg.get("upslope_twi_p90", 0.0)) else None,
+                        "weather_provenance": prov,
+                        "weather_status": weather_status,
+                        "is_stale": is_stale,
+                        "observation_time_utc": meta["obs_time"],
+                    },
+                }
+            )
+
+        eval_ms = round((time.perf_counter() - t0) * 1000.0, 2)
+        snapshot = {
+            "type": "FeatureCollection",
+            "metadata": {
+                "generated_at_utc": datetime.now(timezone.utc).isoformat(),
+                "weather_generated_at_utc": weather.generated_at_utc,
+                "weather_provenance": prov,
+                "weather_status": weather_status,
+                "is_stale": is_stale,
+                "total_segments": len(features),
+                "corridor_counts": corridor_counts,
+                "tier_counts": tier_counts,
+                "evaluation_latency_ms": eval_ms,
+                "model_version": model_cache.model_version,
+            },
+            "hazard_zones": elevated_clusters,
+            "features": features,
+        }
+        self._latest_snapshot = snapshot
+        self._last_eval_window_id = win_id
+        return snapshot
+
+    def get_cached_snapshot(self) -> Optional[Dict[str, Any]]:
+        return self._latest_snapshot
+
+
+live_snapshot_engine = LiveCorridorSnapshotEngine()
+

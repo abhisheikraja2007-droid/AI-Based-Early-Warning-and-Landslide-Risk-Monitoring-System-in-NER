@@ -8,11 +8,12 @@ from typing import Optional, Dict
 from fastapi import APIRouter, Query, HTTPException, status
 from pydantic import BaseModel
 
-from backend.corridors import corridor_manager
+from backend.corridors import corridor_manager, live_snapshot_engine
 from backend.schemas import (
     CorridorStatusResponse,
     DeltaGeoJSONFeatureCollection,
 )
+from backend.ws_events import live_broadcaster
 
 router = APIRouter(prefix="/corridors", tags=["Corridors & Delta-GeoJSON Edge Updates"])
 
@@ -96,3 +97,19 @@ async def evaluate_corridor_risk(payload: EvaluateCorridorPayload):
         ],
         "delta_geojson_url": "/api/v1/corridors/delta",
     }
+
+
+@router.get("/live-geojson")
+@router.get("/live")
+async def get_live_corridors_geojson():
+    snap = live_snapshot_engine.get_cached_snapshot()
+    if snap is None:
+        snap = await live_snapshot_engine.evaluate_snapshot(force_weather_refresh=False)
+    return snap
+
+
+@router.post("/live-evaluate")
+async def trigger_live_corridors_evaluation():
+    snap = await live_snapshot_engine.evaluate_snapshot(force_weather_refresh=True)
+    await live_broadcaster.broadcast("corridor_snapshot_updated", snap["metadata"])
+    return snap["metadata"]

@@ -8,6 +8,8 @@ from typing import List, Optional, Dict, Any
 
 from backend.bhuvan_service import bhuvan_routing_service
 from backend.config import settings
+from backend.corridors import live_snapshot_engine
+from backend.road_graph_router import road_graph_router
 
 router = APIRouter(prefix="/routing", tags=["ISRO Bhuvan Emergency Routing"])
 
@@ -57,3 +59,30 @@ async def calculate_evacuation_route(request: EvacuationRouteRequest):
         return route
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Evacuation routing failed: {str(e)}")
+
+
+@router.get("/safe-path")
+async def get_safe_path(
+    origin_lat: float = Query(..., ge=20.0, le=30.0),
+    origin_lon: float = Query(..., ge=88.0, le=98.0),
+    dest_lat: float = Query(..., ge=20.0, le=30.0),
+    dest_lon: float = Query(..., ge=88.0, le=98.0),
+    avoid_amber: bool = Query(default=False),
+):
+    snap = live_snapshot_engine.get_cached_snapshot()
+    if snap is None:
+        snap = await live_snapshot_engine.evaluate_snapshot(force_weather_refresh=False)
+
+    segment_tiers = {
+        feat["properties"]["segment_id"]: feat["properties"]["alert_tier"]
+        for feat in snap.get("features", [])
+    }
+    res = road_graph_router.compute_safe_path(
+        origin_lat=origin_lat,
+        origin_lon=origin_lon,
+        dest_lat=dest_lat,
+        dest_lon=dest_lon,
+        segment_tiers=segment_tiers,
+        avoid_amber=avoid_amber,
+    )
+    return res

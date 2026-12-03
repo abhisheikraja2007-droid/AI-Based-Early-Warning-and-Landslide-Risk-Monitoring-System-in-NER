@@ -25,6 +25,7 @@ from backend.corridors import alert_state_machine
 from backend.database import db_manager
 from backend.model_cache import model_cache
 from backend.schemas import CitizenReportCreate, CitizenReportVerifyRequest
+from backend.ws_events import live_broadcaster
 
 router = APIRouter(prefix="/citizen-reports", tags=["Citizen Science & Crowd-Sourced Observations"])
 
@@ -417,7 +418,7 @@ async def submit_citizen_report(report: CitizenReportCreate):
 
     inserted_id = await db_manager.insert_citizen_report(doc)
     # Keep MongoDB-returned ID aligned if DB was connected, else report_id matches
-    return {
+    res_payload = {
         "status": "INGESTED",
         "report_id": report_id if not db_manager.is_connected else inserted_id,
         "canonical_report_id": dedup["canonical_report_id"],
@@ -434,6 +435,8 @@ async def submit_citizen_report(report: CitizenReportCreate):
         "hazard_level": report.hazard_level,
         "photo_url": photo_url,
     }
+    await live_broadcaster.broadcast("citizen_report_created", res_payload)
+    return res_payload
 
 
 @router.post(
@@ -458,7 +461,33 @@ async def verify_citizen_report(
         raise HTTPException(status_code=409, detail=res["conflict"])
     if not res.get("found"):
         raise HTTPException(status_code=404, detail=f"Citizen report {report_id} not found.")
+    await live_broadcaster.broadcast("citizen_report_verified", res)
     return res
+
+
+@router.get(
+    "/live",
+    summary="List Persisted Live Citizen Reports",
+    description="Returns persisted citizen reports from the lifecycle SQLite/MongoDB store with no mock fallbacks."
+)
+async def get_live_citizen_reports(limit: int = Query(100, ge=1, le=500)):
+    with report_lifecycle_store._lock, report_lifecycle_store._connect() as conn:
+        rows = conn.execute(
+            """
+            SELECT report_id, canonical_report_id, observation_type, latitude, longitude,
+                   status, corroboration_count, segment_id, corridor_id, created_at
+            FROM citizen_reports_meta
+            ORDER BY created_at DESC
+            LIMIT ?
+            """,
+            (limit,),
+        ).fetchall()
+    reports = [dict(r) for r in rows]
+    return {
+        "count": len(reports),
+        "storage_backend": "MongoDB+SQLite" if db_manager.is_connected else "SQLite",
+        "reports": reports,
+    }
 
 
 @router.get(

@@ -1,0 +1,45 @@
+{
+  "manifest_version": "phase7.v1",
+  "corridors_covered": {
+    "NH37-IMPHAL-JIRIBAM": 890,
+    "NH2-KOHIMA-IMPHAL": 988,
+    "total_segments": 1878
+  },
+  "live_weather_sources": [
+    {
+      "source_id": "IMD_AWS_ARG",
+      "provenance": "IMD_AWS",
+      "requires_env": "IMD_AWS_ENDPOINT",
+      "status": "CONFIGURABLE_EXTERNAL"
+    },
+    {
+      "source_id": "GPM_IMERG_EARLY",
+      "provenance": "GPM_IMERG",
+      "requires_env": "GPM_IMERG_ENDPOINT",
+      "status": "CONFIGURABLE_EXTERNAL"
+    },
+    {
+      "source_id": "OPEN_METEO_ECMWF",
+      "provenance": "MODEL_DERIVED_DATA",
+      "endpoint": "https://api.open-meteo.com/v1/forecast",
+      "status": "LIVE_PUBLIC_API"
+    }
+  ],
+  "spatial_baseline": {
+    "path": "data/inventory/corridor_spatial_features.parquet",
+    "crs": "EPSG:32646",
+    "export_crs": "EPSG:4326",
+    "refresh_worker": "backend/spatial_refresh_worker.py"
+  },
+  "citizen_reports_store": {
+    "primary": "MongoDB (when MONGODB_URL reachable)",
+    "durable_local": "SQLite (data/citizen_reports_store.db + data/citizen_reports_lifecycle.db)",
+    "json_fallback_eliminated": true
+  },
+  "routing_engine": {
+    "type": "networkx_road_graph",
+    "source": "data/inventory/corridor_spatial_features.parquet",
+    "red_exclusion": true,
+    "straight_line_fallback": false
+  }
+}

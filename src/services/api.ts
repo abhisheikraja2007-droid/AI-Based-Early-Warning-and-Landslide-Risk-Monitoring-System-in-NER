@@ -8,6 +8,10 @@ import {
   BacktestReport,
   HistoricalReplayMeta,
   HistoricalReplayResponse,
+  LiveCitizenReport,
+  LiveCorridorGeoJSON,
+  LiveWeatherResponse,
+  SafePathResponse,
 } from '../types/telemetry';
 
 const API_BASE = '/api/v1';
@@ -300,6 +304,50 @@ class ApiService {
     if (!res.ok) throw new Error(`Failed to fetch citizen reports: ${res.statusText}`);
     const data = await res.json();
     return data.reports || [];
+  }
+
+  async getLiveCorridorsGeoJSON(signal?: AbortSignal): Promise<LiveCorridorGeoJSON> {
+    const res = await fetch(`${API_BASE}/corridors/live-geojson`, { signal });
+    if (!res.ok) throw new Error(`Failed to fetch live corridors GeoJSON: ${res.statusText}`);
+    return res.json();
+  }
+
+  async triggerLiveEvaluate(): Promise<Record<string, unknown>> {
+    const res = await fetch(`${API_BASE}/corridors/live-evaluate`, { method: 'POST' });
+    if (!res.ok) throw new Error(`Failed to trigger live evaluation: ${res.statusText}`);
+    return res.json();
+  }
+
+  async getLiveWeather(refresh: boolean = false, signal?: AbortSignal): Promise<LiveWeatherResponse> {
+    const res = await fetch(`${API_BASE}/weather/live?refresh=${refresh}`, { signal });
+    if (!res.ok) throw new Error(`Failed to fetch live weather: ${res.statusText}`);
+    return res.json();
+  }
+
+  async getSafePath(
+    originLat: number,
+    originLon: number,
+    destLat: number,
+    destLon: number,
+    avoidAmber: boolean = false,
+    signal?: AbortSignal
+  ): Promise<SafePathResponse> {
+    const qs = new URLSearchParams({
+      origin_lat: String(originLat),
+      origin_lon: String(originLon),
+      dest_lat: String(destLat),
+      dest_lon: String(destLon),
+      avoid_amber: String(avoidAmber),
+    });
+    const res = await fetch(`${API_BASE}/routing/safe-path?${qs.toString()}`, { signal });
+    if (!res.ok) throw new Error(`Failed to compute safe path: ${res.statusText}`);
+    return res.json();
+  }
+
+  async getLiveCitizenReports(limit: number = 100, signal?: AbortSignal): Promise<{ count: number; storage_backend: string; reports: LiveCitizenReport[] }> {
+    const res = await fetch(`${API_BASE}/citizen-reports/live?limit=${limit}`, { signal });
+    if (!res.ok) throw new Error(`Failed to fetch live citizen reports: ${res.statusText}`);
+    return res.json();
   }
 }
 

@@ -1,8 +1,7 @@
-import React, { useState, useEffect } from 'react';
-import { SAR_UNITS, INITIAL_INCIDENT_REPORTS } from '../data/mockTelemetry';
-import { IncidentReport } from '../types/telemetry';
-import { soundFx } from '../utils/audioAlert';
+import React, { useEffect, useState } from 'react';
 import { api } from '../services/api';
+import { LiveCitizenReport } from '../types/telemetry';
+import { soundFx } from '../utils/audioAlert';
 
 interface DispatchModuleProps {
   onBroadcastSMS: () => void;
@@ -13,263 +12,154 @@ export const DispatchModule: React.FC<DispatchModuleProps> = ({
   onBroadcastSMS,
   onOpenReportModal,
 }) => {
-  const [incidents, setIncidents] = useState<IncidentReport[]>(INITIAL_INCIDENT_REPORTS);
-  const [sarUnits] = useState(SAR_UNITS);
-  const [selectedIncident, setSelectedIncident] = useState<IncidentReport>(INITIAL_INCIDENT_REPORTS[0]);
+  const [reports, setReports] = useState<LiveCitizenReport[]>([]);
+  const [storageBackend, setStorageBackend] = useState<string>('SQLite');
+  const [selectedReport, setSelectedReport] = useState<LiveCitizenReport | null>(null);
+  const [loading, setLoading] = useState<boolean>(true);
+  const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    const loadRealReports = async () => {
-      try {
-        const realReports = await api.getCitizenReports();
-        if (realReports && realReports.length > 0) {
-          const mapped: IncidentReport[] = realReports.map((r: any, idx: number) => ({
-            id: r.device_report_id || `RPT-LIVE-${idx + 1}`,
-            timestamp: r.device_timestamp || new Date().toISOString(),
-            type: r.report_type || 'Tension Crack Detected',
-            sector: 'Sector 4: Tupul (NH-37)',
-            kmMarker: 42.4,
-            status: 'VERIFIED_ACTIVE',
-            reportedBy: r.device_id || 'Citizen Mobile Edge App',
-            notes: r.notes || `Slope tension fissure observed. Severity: ${r.severity || 'HIGH'}`,
-            coords: `${r.latitude ? r.latitude.toFixed(3) : '24.855'}°N, ${r.longitude ? r.longitude.toFixed(3) : '93.697'}°E`,
-            offlineSynced: true,
-          }));
-          setIncidents([...mapped, ...INITIAL_INCIDENT_REPORTS]);
-          setSelectedIncident(mapped[0]);
-        }
-      } catch (err) {
-        console.warn('Using baseline reports:', err);
+  const loadReports = async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await api.getLiveCitizenReports(100);
+      setReports(res.reports || []);
+      setStorageBackend(res.storage_backend || 'SQLite');
+      if (res.reports && res.reports.length > 0) {
+        setSelectedReport(res.reports[0]);
       }
-    };
-    loadRealReports();
-  }, []);
-
-
-  // Action checklist toggles
-  const [actionItems, setActionItems] = useState([
-    { id: 'act-1', text: 'Enforce NH-37 Km 38 Police Barricade at Sinam', completed: true },
-    { id: 'act-2', text: 'Activate ISRO Bhuvan Bypass Signage towards Noney', completed: true },
-    { id: 'act-3', text: 'Deploy BRO CAT 330D Earthmovers to clear Ije River bed', completed: true },
-    { id: 'act-4', text: 'Issue Stage-4 Evacuation Order for 144 Tupul households', completed: true },
-    { id: 'act-5', text: 'Stage IAF MI-17 Helipad at Leikop for medical airlift', completed: false },
-    { id: 'act-6', text: 'Maintain Emergency Satellite Mesh Relay at Tupul Post', completed: true },
-  ]);
-
-  const toggleAction = (id: string) => {
-    soundFx.playRadarPing();
-    setActionItems((prev) =>
-      prev.map((item) => (item.id === id ? { ...item, completed: !item.completed } : item))
-    );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to load persisted citizen reports');
+    } finally {
+      setLoading(false);
+    }
   };
 
+  useEffect(() => {
+    loadReports();
+  }, []);
+
   return (
-    <div className="flex flex-col gap-4 w-full">
-      {/* Module Header Bar */}
-      <div className="bg-surface-container-low p-4 rounded-xl border border-surface-container-high flex flex-wrap items-center justify-between gap-3 shadow-lg">
+    <div className="flex flex-col gap-4 w-full text-slate-100">
+      <div className="bg-[#0B0F17] p-4 rounded-xl border border-slate-800 flex flex-wrap items-center justify-between gap-3 shadow-lg">
         <div className="flex flex-col">
           <div className="flex items-center gap-2">
-            <span className="font-mono text-xs text-primary uppercase tracking-wider font-semibold">
-              // DISPATCH & INCIDENT COMMAND
+            <span className="font-mono text-xs text-cyan-400 uppercase tracking-wider font-semibold">
+              // LIVE DISPATCH & PERSISTED CITIZEN REPORTS
             </span>
-            <span className="px-2 py-0.5 rounded bg-[#ef4444]/20 text-secondary font-mono text-[10px] font-bold">
-              STAGE-4 DISASTER ACTIVATED
+            <span className="px-2 py-0.5 rounded bg-teal-500/20 text-teal-300 font-mono text-[10px] font-bold">
+              STORE: {storageBackend}
             </span>
           </div>
-          <span className="font-headline text-xl text-on-surface font-bold">
-            Search & Rescue (SAR), BRO Heavy Machinery & Emergency Broadcast
+          <span className="text-xl font-bold text-slate-100">
+            Field-Engineer Verification & Incident Command
           </span>
         </div>
 
         <div className="flex items-center gap-2">
           <button
             type="button"
-            onClick={onBroadcastSMS}
-            className="px-3.5 py-2 rounded bg-primary-container hover:bg-primary text-on-primary font-mono text-xs font-bold uppercase flex items-center gap-2 shadow-lg transition-all cursor-pointer"
+            onClick={() => {
+              soundFx.playRadarPing();
+              loadReports();
+            }}
+            className="px-3 py-2 rounded-lg bg-[#111827] hover:bg-slate-800 border border-slate-700 text-cyan-300 font-mono text-xs font-bold uppercase cursor-pointer"
           >
-            <span className="material-symbols-outlined text-[18px]">campaign</span>
-            <span>Trigger Mass SMS Broadcast</span>
+            Refresh Reports
           </button>
           <button
             type="button"
             onClick={onOpenReportModal}
-            className="px-3 py-2 rounded bg-surface-container-high hover:bg-surface-bright text-on-surface font-mono text-xs font-bold uppercase flex items-center gap-1.5 border border-surface-container-highest transition-colors cursor-pointer"
+            className="px-3 py-2 rounded-lg bg-yellow-500 hover:bg-yellow-400 text-slate-950 font-mono text-xs font-bold uppercase cursor-pointer"
           >
-            <span className="material-symbols-outlined text-[18px]">add_location_alt</span>
-            <span>New Incident Log</span>
+            Submit Citizen Report
+          </button>
+          <button
+            type="button"
+            onClick={onBroadcastSMS}
+            className="px-3 py-2 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-mono text-xs font-bold uppercase cursor-pointer"
+          >
+            Trigger SMS Broadcast
           </button>
         </div>
       </div>
 
-      {/* Grid: Active Incidents & Deployed SAR Units */}
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
-        {/* Left Column: Active Reported Incidents (col-span-6) */}
-        <div className="xl:col-span-6 flex flex-col gap-4">
-          <div className="bg-surface-container-low p-4 rounded-xl border border-surface-container-high flex flex-col gap-3 shadow-xl">
-            <div className="flex items-center justify-between">
-              <span className="font-mono text-xs text-primary uppercase tracking-wider font-semibold">
-                // ACTIVE HAZARD DISPATCH LOG
-              </span>
-              <span className="font-mono text-xs text-outline">
-                {incidents.length} Reported Events
-              </span>
-            </div>
-
-            <div className="flex flex-col gap-2">
-              {incidents.map((inc) => {
-                const isSelected = selectedIncident.id === inc.id;
-                const isCritical = inc.status === 'VERIFIED_ACTIVE';
-
-                return (
-                  <div
-                    key={inc.id}
-                    onClick={() => setSelectedIncident(inc)}
-                    className={`p-3 rounded-lg border transition-all cursor-pointer ${
-                      isSelected
-                        ? 'bg-surface-container border-primary shadow-md'
-                        : 'bg-surface-container-low border-surface-container-high hover:bg-surface-container'
-                    }`}
-                  >
-                    <div className="flex items-start justify-between">
-                      <div className="flex flex-col">
-                        <div className="flex items-center gap-2">
-                          <span className="font-mono text-xs font-bold text-on-surface">
-                            {inc.id}
-                          </span>
-                          <span
-                            className={`px-1.5 py-0.5 rounded text-[10px] font-mono font-bold uppercase ${
-                              isCritical
-                                ? 'bg-secondary-container/50 text-secondary animate-pulse'
-                                : 'bg-tertiary-container/30 text-tertiary'
-                            }`}
-                          >
-                            {inc.status}
-                          </span>
-                        </div>
-                        <span className="font-headline text-sm font-semibold text-on-surface mt-1">
-                          {inc.type}
-                        </span>
-                      </div>
-                      <span className="font-mono text-[10px] text-outline">{inc.timestamp}</span>
-                    </div>
-
-                    <p className="font-body text-xs text-on-surface-variant mt-2 line-clamp-2">{inc.notes}</p>
-
-                    <div className="mt-2 pt-2 border-t border-surface-container-high flex items-center justify-between text-[11px] font-mono text-outline">
-                      <span>{inc.sector} (Km {inc.kmMarker})</span>
-                      <span className="text-primary">{inc.coords}</span>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Incident Action Plan Checklist */}
-          <div className="bg-surface-container-low p-4 rounded-xl border border-surface-container-high flex flex-col gap-3 shadow-xl">
-            <div className="flex items-center justify-between">
-              <span className="font-mono text-xs text-primary uppercase tracking-wider font-semibold">
-                // INCIDENT ACTION PLAN (IAP) ENFORCEMENT
-              </span>
-              <span className="font-mono text-xs text-[#10b981] font-bold">
-                {actionItems.filter((a) => a.completed).length}/{actionItems.length} Enforced
-              </span>
-            </div>
-
-            <div className="flex flex-col gap-2">
-              {actionItems.map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => toggleAction(item.id)}
-                  className="flex items-center gap-3 p-2.5 rounded bg-surface-container hover:bg-surface-container-high border border-surface-container-high text-left transition-colors cursor-pointer"
-                >
-                  <span
-                    className={`material-symbols-outlined text-[20px] ${
-                      item.completed ? 'text-[#10b981]' : 'text-outline'
-                    }`}
-                  >
-                    {item.completed ? 'check_box' : 'check_box_outline_blank'}
-                  </span>
-                  <span
-                    className={`font-body text-xs flex-1 ${
-                      item.completed ? 'text-on-surface' : 'text-outline'
-                    }`}
-                  >
-                    {item.text}
-                  </span>
-                </button>
-              ))}
-            </div>
-          </div>
+      {error && (
+        <div className="bg-red-950/60 border border-red-500/50 text-red-200 p-4 rounded-xl font-mono text-xs">
+          PERSISTENCE ERROR: {error}
         </div>
+      )}
 
-        {/* Right Column: Deployed SAR Teams & Field Equipment (col-span-6) */}
-        <div className="xl:col-span-6 flex flex-col gap-4">
-          <div className="bg-surface-container-low p-4 rounded-xl border border-surface-container-high flex flex-col gap-3 shadow-xl">
-            <div className="flex items-center justify-between">
-              <span className="font-mono text-xs text-primary uppercase tracking-wider font-semibold">
-                // DEPLOYED FIRST RESPONDERS & SAR ASSETS
-              </span>
-              <span className="font-mono text-xs text-[#10b981] font-bold">5 Units On-Grid</span>
-            </div>
-
-            <div className="grid grid-cols-1 gap-2.5">
-              {sarUnits.map((unit) => (
-                <div
-                  key={unit.id}
-                  className="p-3 bg-surface-container rounded-lg border border-surface-container-high flex flex-col gap-2"
+      {loading ? (
+        <div className="bg-[#111827] border border-slate-800 p-6 rounded-xl font-mono text-xs text-cyan-400">
+          Loading persisted citizen observations...
+        </div>
+      ) : reports.length === 0 ? (
+        <div className="bg-[#111827] border border-slate-800 p-6 rounded-xl flex flex-col gap-2">
+          <div className="font-mono text-sm text-yellow-400 font-bold">
+            NO PERSISTED CITIZEN REPORTS IN STORE
+          </div>
+          <p className="text-xs font-mono text-slate-400">
+            Mock incident feeds have been removed. Submit a new observation to test live EPSG:32646 deduplication and field-engineer verification.
+          </p>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+          <div className="lg:col-span-2 bg-[#111827] border border-slate-800 rounded-xl p-4 flex flex-col gap-2">
+            {reports.map((r) => {
+              const active = selectedReport?.report_id === r.report_id;
+              return (
+                <button
+                  key={r.report_id}
+                  type="button"
+                  onClick={() => setSelectedReport(r)}
+                  className={`p-3 rounded-lg border text-left font-mono text-xs transition-all cursor-pointer ${
+                    active
+                      ? 'bg-[#0B0F17] border-cyan-400'
+                      : 'bg-[#0B0F17]/60 border-slate-800 hover:border-slate-700'
+                  }`}
                 >
-                  <div className="flex items-start justify-between">
-                    <div className="flex flex-col">
-                      <span className="font-headline text-sm font-bold text-on-surface">
-                        {unit.name}
-                      </span>
-                      <span className="font-mono text-[11px] text-primary">{unit.type}</span>
-                    </div>
-                    <span className="px-2 py-0.5 rounded bg-[#10b981]/20 text-[#10b981] font-mono text-[10px] font-bold">
-                      {unit.status}
+                  <div className="flex items-center justify-between">
+                    <span className="text-cyan-300 font-bold">{r.observation_type}</span>
+                    <span
+                      className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                        r.status === 'VERIFIED'
+                          ? 'bg-red-500/20 text-red-300'
+                          : r.status === 'DISMISSED'
+                          ? 'bg-slate-700 text-slate-300'
+                          : 'bg-yellow-500/20 text-yellow-300'
+                      }`}
+                    >
+                      {r.status}
                     </span>
                   </div>
-
-                  <div className="grid grid-cols-3 gap-2 text-[11px] font-mono text-on-surface-variant pt-1">
-                    <div>
-                      <span className="text-outline block text-[9px] uppercase">Location</span>
-                      <span>{unit.currentLocation}</span>
-                    </div>
-                    <div>
-                      <span className="text-outline block text-[9px] uppercase">Strength</span>
-                      <span className="text-white font-bold">{unit.personnelCount} Personnel</span>
-                    </div>
-                    <div>
-                      <span className="text-outline block text-[9px] uppercase">Comms Channel</span>
-                      <span className="text-primary">{unit.contactFrequency}</span>
-                    </div>
+                  <div className="text-slate-400 mt-1">
+                    ID: {r.report_id} | Segment: {r.segment_id || 'Unassigned'} | Corroborations: {r.corroboration_count}
                   </div>
-                </div>
-              ))}
-            </div>
+                </button>
+              );
+            })}
           </div>
 
-          {/* Emergency Communications Relay Card */}
-          <div className="bg-surface-container-low p-4 rounded-xl border border-surface-container-high flex flex-col gap-3 shadow-xl">
-            <span className="font-mono text-xs text-primary uppercase tracking-wider font-semibold">
-              // TACTICAL TELECOM & AIRLIFT STATUS
-            </span>
-            <div className="grid grid-cols-2 gap-3 font-mono text-xs">
-              <div className="p-3 bg-surface-container rounded border border-surface-container-high flex flex-col gap-1">
-                <span className="text-outline text-[10px] uppercase">Cell Tower Backup</span>
-                <span className="text-[#10b981] font-bold">Airtel & Jio COW Operational</span>
-                <span className="text-outline text-[10px]">Tupul VSAT Solar-Powered</span>
+          <div className="bg-[#111827] border border-slate-800 rounded-xl p-4 font-mono text-xs">
+            {selectedReport ? (
+              <div className="flex flex-col gap-2">
+                <div className="text-cyan-400 font-bold uppercase">Selected Report Details</div>
+                <div>Report ID: {selectedReport.report_id}</div>
+                <div>Canonical ID: {selectedReport.canonical_report_id}</div>
+                <div>Type: {selectedReport.observation_type}</div>
+                <div>Status: {selectedReport.status}</div>
+                <div>
+                  Coords: {selectedReport.latitude.toFixed(5)}°N, {selectedReport.longitude.toFixed(5)}°E
+                </div>
+                <div>Corridor: {selectedReport.corridor_id || 'N/A'}</div>
+                <div>Segment: {selectedReport.segment_id || 'N/A'}</div>
+                <div>Created: {selectedReport.created_at}</div>
               </div>
-              <div className="p-3 bg-surface-container rounded border border-surface-container-high flex flex-col gap-1">
-                <span className="text-outline text-[10px] uppercase">Medical Helivac</span>
-                <span className="text-tertiary font-bold">Standby at Leikop</span>
-                <span className="text-outline text-[10px]">Ceiling: 8,000 ft (Rain Squalls)</span>
-              </div>
-            </div>
+            ) : null}
           </div>
         </div>
-      </div>
+      )}
     </div>
   );
 };

@@ -496,3 +496,17 @@ class AlertStateMachine:
                 return {"segment_id": segment_id, "alert_state": new_state, "transition_id": transition_id}
 
             return {"segment_id": segment_id, "alert_state": prev_state, "transition_id": None}
+
+    def get_all_states(self) -> Dict[str, Dict[str, Any]]:
+        with self._lock, self._connect() as conn:
+            rows = conn.execute(
+                "SELECT segment_id, current_state, last_reason, updated_at FROM alert_segment_state"
+            ).fetchall()
+        return {
+            str(r["segment_id"]): {
+                "alert_state": str(r["current_state"]),
+                "last_reason": r["last_reason"],
+                "updated_at": r["updated_at"],
+            }
+            for r in rows
+        }

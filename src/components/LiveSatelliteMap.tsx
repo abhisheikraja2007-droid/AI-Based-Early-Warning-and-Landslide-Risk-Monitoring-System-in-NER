@@ -7,7 +7,12 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
-import { CorridorSegment } from '../types/telemetry';
+import {
+  CorridorSegment,
+  LiveCitizenReport,
+  LiveCorridorGeoJSON,
+  SafePathResponse,
+} from '../types/telemetry';
 import { EvacuationRouteResponse } from '../services/api';
 
 interface LiveSatelliteMapProps {
@@ -15,6 +20,9 @@ interface LiveSatelliteMapProps {
   selectedSegmentId: number;
   onSelectSegment: (segment: CorridorSegment) => void;
   bhuvanRoute?: EvacuationRouteResponse | null;
+  liveGeojson?: LiveCorridorGeoJSON | null;
+  citizenReports?: LiveCitizenReport[];
+  safePath?: SafePathResponse | null;
   showPytorchHeatmap: boolean;
   showRainfallRadar: boolean;
   showShelters: boolean;
@@ -48,6 +56,9 @@ export const LiveSatelliteMap: React.FC<LiveSatelliteMapProps> = ({
   selectedSegmentId,
   onSelectSegment,
   bhuvanRoute,
+  liveGeojson,
+  citizenReports = [],
+  safePath,
   showPytorchHeatmap,
   showRainfallRadar,
   showShelters,
@@ -176,121 +187,130 @@ export const LiveSatelliteMap: React.FC<LiveSatelliteMapProps> = ({
       group.addLayer(marker);
     });
 
-    // Draw NH-37 Corridor Polyline connecting all sectors
-    const latLngs = segments.map((s) => [s.coords.lat, s.coords.lng] as [number, number]);
-    const corridorLine = L.polyline(latLngs, {
-      color: '#38bdf8',
-      weight: 4,
-      opacity: 0.8,
-      dashArray: '6, 6',
-    });
-    group.addLayer(corridorLine);
-  }, [segments, selectedSegmentId, isMapReady]);
+    if (liveGeojson && liveGeojson.features && liveGeojson.features.length > 0) {
+      const tierColor = (tier: string) => {
+        if (tier === 'RED') return '#ef4444';
+        if (tier === 'AMBER') return '#f97316';
+        if (tier === 'YELLOW') return '#eab308';
+        return '#10b981';
+      };
 
-  // Render ISRO Bhuvan Safe Evacuation Detour Route
+      liveGeojson.features.forEach((feat) => {
+        const coords = feat.geometry.coordinates.map(([lon, lat]) => [lat, lon] as [number, number]);
+        const p = feat.properties;
+        const line = L.polyline(coords, {
+          color: tierColor(p.alert_tier),
+          weight: p.alert_tier === 'GREEN' ? 3 : 5,
+          opacity: 0.9,
+        }).bindPopup(`
+          <div style="font-family: monospace; padding: 6px;">
+            <b>${p.segment_id}</b> (${p.corridor_id})<br/>
+            Tier: <b>${p.alert_tier}</b> | Prob: ${(p.calibrated_probability * 100).toFixed(1)}%<br/>
+            Rain 24h: ${p.rain_24h_mm} mm | Source: ${p.weather_provenance}
+          </div>
+        `);
+        group.addLayer(line);
+      });
+    }
+  }, [segments, selectedSegmentId, liveGeojson, isMapReady]);
+
+  // Render Live Road-Graph Safe Route or Bhuvan Route
   useEffect(() => {
     if (!isMapReady || !mapInstanceRef.current || !overlayLayersRef.current.bhuvanDetour) return;
     const group = overlayLayersRef.current.bhuvanDetour;
     group.clearLayers();
 
-    if (bhuvanRoute && bhuvanRoute.geojson && bhuvanRoute.geojson.geometry) {
-      const coords = bhuvanRoute.geojson.geometry.coordinates.map(
-        ([lon, lat]) => [lat, lon] as [number, number]
-      );
+    const activeCoords =
+      safePath?.geometry?.coordinates ||
+      bhuvanRoute?.geojson?.geometry?.coordinates ||
+      null;
 
+    if (activeCoords && activeCoords.length > 0) {
+      const coords = activeCoords.map(([lon, lat]) => [lat, lon] as [number, number]);
       const detourLine = L.polyline(coords, {
-        color: '#4cd7f6',
+        color: '#06b6d4',
         weight: 5,
         opacity: 0.95,
-      });
-
-      detourLine.bindPopup(`
+      }).bindPopup(`
         <div style="font-family: monospace; background: #0f172a; color: #fff; padding: 8px; border-radius: 6px;">
-          <b style="color: #4cd7f6;">ISRO Bhuvan Emergency Detour</b>
-          <div>Distance: 35.9 km (Clear Safe Passage)</div>
-          <div>Bypasses Km 42 Tupul Landslide Runout</div>
+          <b style="color: #06b6d4;">${safePath?.routing_engine || 'DRISHTI Road-Graph Safe Route'}</b>
+          <div>Distance: ${safePath?.distance_km ?? bhuvanRoute?.route_summary?.total_distance_km ?? 'N/A'} km</div>
+          <div>Max Tier: ${safePath?.max_encountered_tier ?? 'GREEN'} | RED Blocked: ${safePath?.blocked_red_segments ?? 0}</div>
         </div>
       `);
-
       group.addLayer(detourLine);
     }
-  }, [bhuvanRoute, isMapReady]);
+  }, [bhuvanRoute, safePath, isMapReady]);
 
-  // Render PyTorch Susceptibility Heatmap & IMD Radar circles
+  // Render Dynamic Evaluated Hazard Zones & Live Rain Intensity Overlays
   useEffect(() => {
     if (!isMapReady || !mapInstanceRef.current || !overlayLayersRef.current.heatmap) return;
     const group = overlayLayersRef.current.heatmap;
     group.clearLayers();
 
-    if (showPytorchHeatmap) {
-      // Add PyTorch high-susceptibility zones over steep mountain faces
-      const highRiskZones = [
-        { lat: 24.855, lng: 93.697, radius: 2400, color: '#ef4444', label: 'Tupul Fault Zone (Susceptibility: 0.88)' },
-        { lat: 24.845, lng: 93.751, radius: 1800, color: '#f59e0b', label: 'Sinam East Face (Susceptibility: 0.62)' },
-        { lat: 24.862, lng: 93.612, radius: 1600, color: '#f59e0b', label: 'Noney Pier 14 Ridge (Susceptibility: 0.58)' },
-      ];
-
-      highRiskZones.forEach((z) => {
-        const circle = L.circle([z.lat, z.lng], {
-          radius: z.radius,
-          color: z.color,
-          fillColor: z.color,
+    if (showPytorchHeatmap && liveGeojson?.hazard_zones) {
+      liveGeojson.hazard_zones.forEach((z) => {
+        const color = z.alert_tier === 'RED' ? '#ef4444' : z.alert_tier === 'AMBER' ? '#f97316' : '#eab308';
+        const circle = L.circle([z.lat, z.lon], {
+          radius: z.radius_m,
+          color,
+          fillColor: color,
           fillOpacity: 0.28,
           weight: 1.5,
-        }).bindPopup(`<b style="font-family: monospace;">${z.label}</b>`);
+        }).bindPopup(
+          `<b style="font-family: monospace;">${z.segment_id} (${z.alert_tier}) — ${(z.probability * 100).toFixed(1)}%</b>`
+        );
         group.addLayer(circle);
       });
     }
 
-    if (showRainfallRadar) {
-      // IMD Doppler radar inflow ring over the basin
-      const radarRing = L.circle([24.83, 93.72], {
-        radius: 7500,
-        color: '#06b6d4',
-        fillColor: '#06b6d4',
-        fillOpacity: 0.12,
-        weight: 1,
-        dashArray: '4, 8',
-      }).bindPopup('<b style="font-family: monospace;">IMD Doppler Radar: Orographic Inflow Active</b>');
-      group.addLayer(radarRing);
+    if (showRainfallRadar && liveGeojson?.features) {
+      liveGeojson.features
+        .filter((f) => f.properties.rain_24h_mm > 5.0)
+        .slice(0, 40)
+        .forEach((f) => {
+          const p = f.properties;
+          const rainCircle = L.circle([p.centroid_lat, p.centroid_lon], {
+            radius: Math.min(1800, 300 + p.rain_24h_mm * 20),
+            color: '#06b6d4',
+            fillColor: '#06b6d4',
+            fillOpacity: 0.14,
+            weight: 1,
+          }).bindPopup(
+            `<b style="font-family: monospace;">${p.segment_id}: ${p.rain_24h_mm} mm / 24h (${p.weather_provenance})</b>`
+          );
+          group.addLayer(rainCircle);
+        });
     }
-  }, [showPytorchHeatmap, showRainfallRadar, isMapReady]);
+  }, [showPytorchHeatmap, showRainfallRadar, liveGeojson, isMapReady]);
 
-  // Render Evacuation Shelters & Relief Camps
+  // Render Persisted Citizen Report Pins
   useEffect(() => {
     if (!isMapReady || !mapInstanceRef.current || !overlayLayersRef.current.shelters) return;
     const group = overlayLayersRef.current.shelters;
     group.clearLayers();
 
-    if (showShelters) {
-      const shelters = [
-        { lat: 24.81, lng: 93.94, name: 'Noney Community Health Center', capacity: '142 Beds Available', icon: 'local_hospital' },
-        { lat: 24.832, lng: 93.842, name: 'Leikop Emergency Relief Staging Camp', capacity: 'BRO & NDRF Staging Ground', icon: 'shield' },
-      ];
-
-      shelters.forEach((sh) => {
-        const marker = L.marker([sh.lat, sh.lng], {
-          icon: L.divIcon({
-            className: 'shelter-pin',
-            html: `
-              <div class="px-2 py-1 rounded-full bg-emerald-500 text-slate-900 font-bold text-[10px] flex items-center gap-1 shadow-lg border-2 border-white whitespace-nowrap cursor-pointer">
-                <span>🏥</span>
-                <span>${sh.name.split(' ')[0]}</span>
-              </div>
-            `,
-            iconAnchor: [30, 15],
-          }),
+    if (showShelters && citizenReports.length > 0) {
+      citizenReports.forEach((cr) => {
+        const color = cr.status === 'VERIFIED' ? '#ef4444' : cr.status === 'DISMISSED' ? '#64748b' : '#eab308';
+        const marker = L.circleMarker([cr.latitude, cr.longitude], {
+          radius: 7,
+          color: '#ffffff',
+          fillColor: color,
+          fillOpacity: 0.95,
+          weight: 2,
         }).bindPopup(`
           <div style="font-family: monospace; padding: 6px;">
-            <b style="color: #10b981;">${sh.name}</b>
-            <div>Status: Operational Evacuation Shelter</div>
-            <div>${sh.capacity}</div>
+            <b>Citizen Report: ${cr.observation_type}</b>
+            <div>ID: ${cr.report_id}</div>
+            <div>Status: ${cr.status} | Corroborations: ${cr.corroboration_count}</div>
+            <div>Segment: ${cr.segment_id || 'Unassigned'}</div>
           </div>
         `);
         group.addLayer(marker);
       });
     }
-  }, [showShelters, isMapReady]);
+  }, [showShelters, citizenReports, isMapReady]);
 
   const handleResetView = () => {
     if (mapInstanceRef.current) {

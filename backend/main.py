@@ -9,10 +9,11 @@ Features:
       Stores and queries geo-tagged citizen tension-crack and slope-movement photos via 2dsphere index.
 """
 
+import asyncio
 import os
 import time
 from contextlib import asynccontextmanager
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import JSONResponse
@@ -20,7 +21,11 @@ from fastapi.responses import JSONResponse
 from backend.config import settings
 from backend.model_cache import model_cache
 from backend.database import db_manager
-from backend.routers import inference, citizen_reports, sync, corridors, replay, routing
+from backend.live_weather_poller import live_weather_poller
+from backend.spatial_refresh_worker import spatial_refresh_worker
+from backend.corridors import live_snapshot_engine
+from backend.ws_events import live_broadcaster
+from backend.routers import inference, citizen_reports, sync, corridors, replay, routing, weather
 
 # Initialize FastAPI app
 app = FastAPI(
@@ -73,6 +78,25 @@ async def startup_event():
     # 2. MongoDB Geospatial Cluster Connection
     await db_manager.connect()
 
+    async def _on_weather_status_change(snapshot):
+        await live_broadcaster.broadcast(
+            "weather_source_status_changed",
+            {
+                "active_provenance": snapshot.active_provenance.value,
+                "is_stale": snapshot.is_stale,
+                "generated_at_utc": snapshot.generated_at_utc,
+            },
+        )
+
+    async def _on_weather_polled(_snapshot):
+        snap = await live_snapshot_engine.evaluate_snapshot(force_weather_refresh=False)
+        await live_broadcaster.broadcast("corridor_snapshot_updated", snap["metadata"])
+
+    live_weather_poller.start_background_loop(
+        on_status_change=_on_weather_status_change,
+        on_polled=_on_weather_polled,
+    )
+
     print("=" * 80)
     print("FASTAPI STARTUP COMPLETE. SERVER READY FOR LIVE ASYNCHRONOUS EVALUATION.")
     print("=" * 80 + "\n")
@@ -82,6 +106,7 @@ async def startup_event():
 async def shutdown_event():
     """Graceful shutdown hook."""
     print("[FastAPI Shutdown] Closing database connections and clearing memory pools...")
+    await live_weather_poller.stop_background_loop()
     if db_manager.client:
         db_manager.client.close()
 
@@ -97,6 +122,39 @@ app.include_router(sync.router, prefix=settings.API_V1_PREFIX)
 app.include_router(corridors.router, prefix=settings.API_V1_PREFIX)
 app.include_router(replay.router, prefix=settings.API_V1_PREFIX)
 app.include_router(routing.router, prefix=settings.API_V1_PREFIX)
+app.include_router(weather.router, prefix=settings.API_V1_PREFIX)
+
+
+@app.get(f"{settings.API_V1_PREFIX}/spatial/status", tags=["Spatial Baseline"])
+async def get_spatial_refresh_status():
+    return spatial_refresh_worker.get_status()
+
+
+@app.post(f"{settings.API_V1_PREFIX}/spatial/refresh", tags=["Spatial Baseline"])
+async def trigger_spatial_refresh():
+    return await spatial_refresh_worker.trigger_refresh()
+
+
+@app.websocket("/ws/live-corridors")
+async def websocket_live_corridors(ws: WebSocket):
+    await live_broadcaster.connect(ws)
+    try:
+        while True:
+            try:
+                await asyncio.wait_for(ws.receive_text(), timeout=25.0)
+            except asyncio.TimeoutError:
+                await ws.send_json(
+                    {
+                        "seq_id": 0,
+                        "event": "heartbeat",
+                        "timestamp_utc": time.time(),
+                        "payload": {"clients": live_broadcaster.client_count},
+                    }
+                )
+    except WebSocketDisconnect:
+        await live_broadcaster.disconnect(ws)
+    except Exception:
+        await live_broadcaster.disconnect(ws)
 
 
 # ==============================================================================

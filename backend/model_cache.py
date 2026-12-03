@@ -307,5 +307,23 @@ class LeanModelCache:
                 "shap_ms": (time.perf_counter() - t_s0) * 1000.0,
             }
 
+    def predict_batch_calibrated(self, feature_rows: List[Dict[str, float]]) -> List[float]:
+        if not feature_rows:
+            return []
+        if self.temporal_booster is None or xgb is None or self.calibrator is None:
+            return [0.05] * len(feature_rows)
+
+        mat = np.array(
+            [[float(row.get(fname, float("nan"))) for fname in self.feature_names] for row in feature_rows],
+            dtype=np.float32,
+        )
+        dmat = xgb.DMatrix(mat, missing=np.nan)
+        margins = self.temporal_booster.predict(dmat, output_margin=True)
+        a = float(self.calibrator["coef_a"])
+        b = float(self.calibrator["intercept_b"])
+        z = np.clip(a * margins + b, -40.0, 40.0)
+        probs = np.clip(1.0 / (1.0 + np.exp(z)), 1e-7, 1.0 - 1e-7)
+        return [float(p) for p in probs]
+
 
 model_cache = LeanModelCache()

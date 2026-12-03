@@ -212,3 +212,255 @@ export interface BacktestReport {
   limitations: string[];
   verification_status: 'VERIFIED' | 'PARTIAL' | 'BLOCKED';
 }
+
+export interface LiveCorridorFeatureProperties {
+  segment_id: string;
+  corridor_id: string;
+  chainage_km: number;
+  centroid_lat: number;
+  centroid_lon: number;
+  alert_tier: AlertTier;
+  calibrated_probability: number;
+  rain_1h_mm: number;
+  rain_3h_mm: number;
+  rain_24h_mm: number;
+  api_7d_mm: number;
+  soil_moisture_0_7cm: number | null;
+  upslope_slope_p90: number;
+  upslope_twi_p90: number;
+  weather_provenance: string;
+  weather_status: string;
+  is_stale: boolean;
+  observation_time_utc: string;
+}
+
+export interface LiveCorridorFeature {
+  type: 'Feature';
+  geometry: {
+    type: 'LineString';
+    coordinates: [number, number][];
+  };
+  properties: LiveCorridorFeatureProperties;
+}
+
+export interface LiveHazardZone {
+  segment_id: string;
+  corridor_id: string;
+  alert_tier: AlertTier;
+  probability: number;
+  lat: number;
+  lon: number;
+  radius_m: number;
+}
+
+export interface LiveCorridorGeoJSON {
+  type: 'FeatureCollection';
+  metadata: {
+    generated_at_utc: string;
+    weather_generated_at_utc: string;
+    weather_provenance: string;
+    weather_status: string;
+    is_stale: boolean;
+    total_segments: number;
+    corridor_counts: Record<string, number>;
+    tier_counts: Record<AlertTier, number>;
+    evaluation_latency_ms: number;
+    model_version: string;
+  };
+  hazard_zones: LiveHazardZone[];
+  features: LiveCorridorFeature[];
+}
+
+export interface LiveWeatherCorridor {
+  corridor_id: string;
+  anchor_lat: number;
+  anchor_lon: number;
+  observation_time_utc: string;
+  rain_1h_mm: number | null;
+  rain_3h_mm: number | null;
+  rain_24h_mm: number | null;
+  api_7d_mm: number | null;
+  api_30d_mm: number | null;
+  soil_moisture_0_7cm: number | null;
+  provenance: string;
+  qc_status: string;
+  freshness_minutes: number | null;
+  is_stale: boolean;
+}
+
+export interface LiveWeatherResponse {
+  generated_at_utc: string;
+  active_provenance: string;
+  is_stale: boolean;
+  corridors: Record<string, LiveWeatherCorridor>;
+  sources: {
+    source_id: string;
+    provenance: string;
+    status: string;
+    freshness_minutes: number | null;
+    last_success_utc: string | null;
+    last_attempt_utc: string | null;
+    error_message: string | null;
+    station_or_grid_count: number;
+  }[];
+}
+
+export interface SafePathResponse {
+  route_status: 'SAFE_ROUTE_FOUND' | 'NO_SAFE_ROUTE';
+  routing_engine?: string;
+  reason?: string;
+  origin_snap_m?: number;
+  destination_snap_m?: number;
+  distance_km?: number;
+  estimated_duration_minutes?: number;
+  max_encountered_tier?: AlertTier;
+  blocked_red_segments: number;
+  amber_segments_penalized?: number;
+  yellow_segments_penalized?: number;
+  segment_count?: number;
+  segment_ids: string[];
+  geometry: {
+    type: 'LineString';
+    coordinates: [number, number][];
+  } | null;
+}
+
+export interface LiveCitizenReport {
+  report_id: string;
+  canonical_report_id: string;
+  observation_type: string;
+  latitude: number;
+  longitude: number;
+  status: string;
+  corroboration_count: number;
+  segment_id: string | null;
+  corridor_id: string | null;
+  created_at: string;
+}
+
+export interface LiveGeoJSONSegmentProperties {
+  segment_id: string;
+  corridor_id: string;
+  chainage_km: number;
+  centroid_lat: number;
+  centroid_lon: number;
+  alert_tier: AlertTier;
+  calibrated_probability: number;
+  rain_1h_mm: number;
+  rain_3h_mm: number;
+  rain_24h_mm: number;
+  api_7d_mm: number;
+  soil_moisture_0_7cm: number | null;
+  upslope_slope_p90: number;
+  upslope_twi_p90: number;
+  weather_provenance: string;
+  weather_status: string;
+  is_stale: boolean;
+  observation_time_utc: string;
+}
+
+export interface LiveGeoJSONFeature {
+  type: 'Feature';
+  geometry: {
+    type: 'LineString';
+    coordinates: [number, number][];
+  };
+  properties: LiveGeoJSONSegmentProperties;
+}
+
+export interface LiveHazardZone {
+  segment_id: string;
+  corridor_id: string;
+  alert_tier: AlertTier;
+  probability: number;
+  lat: number;
+  lon: number;
+  radius_m: number;
+}
+
+export interface LiveCorridorGeoJSONResponse {
+  type: 'FeatureCollection';
+  metadata: {
+    generated_at_utc: string;
+    weather_generated_at_utc: string;
+    weather_provenance: string;
+    weather_status: string;
+    is_stale: boolean;
+    total_segments: number;
+    corridor_counts: Record<string, number>;
+    tier_counts: Record<AlertTier, number>;
+    evaluation_latency_ms: number;
+    model_version: string;
+  };
+  hazard_zones: LiveHazardZone[];
+  features: LiveGeoJSONFeature[];
+}
+
+export interface LiveWeatherSourceHealth {
+  source_id: string;
+  provenance: string;
+  status: string;
+  freshness_minutes: number | null;
+  last_success_utc: string | null;
+  last_attempt_utc: string | null;
+  error_message: string | null;
+  station_or_grid_count: number;
+}
+
+export interface LiveCorridorWeatherSummary {
+  corridor_id: string;
+  anchor_lat: number;
+  anchor_lon: number;
+  observation_time_utc: string;
+  rain_1h_mm: number | null;
+  rain_3h_mm: number | null;
+  rain_24h_mm: number | null;
+  api_7d_mm: number | null;
+  api_30d_mm: number | null;
+  soil_moisture_0_7cm: number | null;
+  provenance: string;
+  qc_status: string;
+  freshness_minutes: number | null;
+  is_stale: boolean;
+}
+
+export interface LiveWeatherResponse {
+  generated_at_utc: string;
+  active_provenance: string;
+  is_stale: boolean;
+  corridors: Record<string, LiveCorridorWeatherSummary>;
+  sources: LiveWeatherSourceHealth[];
+}
+
+export interface SafePathResponse {
+  route_status: 'SAFE_ROUTE_FOUND' | 'NO_SAFE_ROUTE';
+  routing_engine?: string;
+  reason?: string;
+  origin_snap_m?: number;
+  destination_snap_m?: number;
+  distance_km?: number;
+  estimated_duration_minutes?: number;
+  max_encountered_tier?: AlertTier;
+  blocked_red_segments: number;
+  amber_segments_penalized?: number;
+  yellow_segments_penalized?: number;
+  segment_count?: number;
+  segment_ids: string[];
+  geometry: {
+    type: 'LineString';
+    coordinates: [number, number][];
+  } | null;
+}
+
+export interface LiveCitizenReport {
+  report_id: string;
+  canonical_report_id: string;
+  observation_type: string;
+  latitude: number;
+  longitude: number;
+  status: string;
+  corroboration_count: number;
+  segment_id: string | null;
+  corridor_id: string | null;
+  created_at: string;
+}

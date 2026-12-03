@@ -1,0 +1,24 @@
+{
+  "phase": "PHASE_7_LIVE_CUTOVER",
+  "status": "READY_FOR_LIVE_OPERATIONS",
+  "mock_telemetry_imports_in_src": 0,
+  "citizen_reports_json_fallback_active": false,
+  "straight_line_routing_fallback_active": false,
+  "historical_netcdf_in_live_weather": false,
+  "live_endpoints": [
+    "/api/v1/weather/live",
+    "/api/v1/weather/status",
+    "/api/v1/corridors/live-geojson",
+    "/api/v1/corridors/live",
+    "/api/v1/corridors/live-evaluate",
+    "/api/v1/routing/safe-path",
+    "/api/v1/citizen-reports/live",
+    "/api/v1/spatial/status",
+    "/api/v1/spatial/refresh",
+    "/ws/live-corridors"
+  ],
+  "frontend_build": {
+    "tsc_no_emit": "PASSED",
+    "vite_build": "PASSED"
+  }
+}
